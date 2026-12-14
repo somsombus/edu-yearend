@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>풍선 터뜨리기</title>
+<!-- ▼ 공통 엔진 (수정 금지) -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+<style>
+  #game-area { background: linear-gradient(#bfe6ff, #eaf7ff); }
+  .balloon {
+    position: absolute; left: 0; top: 0; font-size: 56px; line-height: 1; cursor: pointer;
+    will-change: transform; touch-action: manipulation;
+  }
+  .balloon.gold { filter: drop-shadow(0 0 10px #ffcc00) saturate(2) hue-rotate(35deg); }
+  .pop { position: absolute; font-weight: 900; font-size: 26px; color: #ff4d6d; pointer-events: none;
+    animation: up .6s ease-out forwards; }
+  @keyframes up { to { transform: translateY(-40px); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="game-area"></div>
+<script>
+/* ▼▼▼ 게임 코드: 풍선 터뜨리기 (예제) ▼▼▼ */
+var area, balloons = [], raf = 0, spawnT = 0, lastT = 0, elapsed = 0;
+
+function spawn() {
+  var gold = Math.random() < 0.12;
+  var el = document.createElement('div');
+  el.className = 'balloon' + (gold ? ' gold' : '');
+  el.textContent = '🎈';
+  var b = {
+    el: el, gold: gold,
+    x: Math.random() * (area.clientWidth - 60),
+    y: area.clientHeight + 10,
+    speed: (70 + Math.random() * 60 + elapsed * 2.2) * (gold ? 1.6 : 1) // 시간이 갈수록 빨라짐
+  };
+  el.addEventListener('pointerdown', function (e) {
+    if (!YearEndGame.isPlaying() || b.dead) return;
+    b.dead = true;
+    var pts = b.gold ? 3 : 1;
+    YearEndGame.addScore(pts);
+    var p = document.createElement('div');
+    p.className = 'pop'; p.textContent = '+' + pts;
+    p.style.left = b.x + 'px'; p.style.top = b.y + 'px';
+    area.appendChild(p); setTimeout(function () { p.remove(); }, 600);
+    el.remove();
+  });
+  area.appendChild(el);
+  balloons.push(b);
+}
+
+function loop(t) {
+  var dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
+  elapsed += dt;
+  spawnT -= dt;
+  if (spawnT <= 0) { spawn(); spawnT = Math.max(0.28, 0.8 - elapsed * 0.01); }
+  balloons = balloons.filter(function (b) {
+    if (b.dead) return false;
+    b.y -= b.speed * dt;
+    if (b.y < -70) { b.el.remove(); return false; }
+    b.el.style.transform = 'translate(' + b.x + 'px,' + b.y + 'px)';
+    return true;
+  });
+  raf = requestAnimationFrame(loop);
+}
+
+YearEndGame.init({
+  title: '풍선 터뜨리기',
+  howTo: '올라가는 풍선을 터치! 황금 풍선은 3점',
+  onStart: function (a) {
+    area = a; area.innerHTML = ''; balloons = [];
+    elapsed = 0; spawnT = 0; lastT = 0;
+    raf = requestAnimationFrame(loop);
+  },
+  onEnd: function () {
+    cancelAnimationFrame(raf);
+  }
+});
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>

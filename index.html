@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>교육혁신원 연말 미니게임</title>
+<script src="common/ye.js"></script>
+</head>
+<body class="ye-page">
+<main class="ye-wrap" id="app"></main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var esc = YE.esc, timer = null;
+
+  function safeNext() {
+    var n = YE.param('next');
+    return n && n.indexOf(YE.BASE) === 0 ? n : '';
+  }
+
+  /* ---------- 로그인 ---------- */
+  function renderLogin() {
+    clearInterval(timer);
+    document.title = YE.SITE_TITLE;
+    app.innerHTML =
+      '<div class="ye-card ye-login">' +
+      '  <div style="font-size:3em">🎮</div>' +
+      '  <h1>' + esc(YE.SITE_TITLE) + '</h1>' +
+      '  <p class="ye-muted">교육혁신원 구성원만 참여할 수 있어요</p>' +
+      '  <form id="f">' +
+      '    <label>성명<input name="name" autocomplete="username" required></label>' +
+      '    <label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label>' +
+      '    <button class="ye-btn primary" type="submit">로그인</button>' +
+      '    <p class="ye-err" id="err"></p>' +
+      '  </form>' +
+      '</div>';
+    var f = document.getElementById('f');
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var btn = f.querySelector('button'); btn.disabled = true; btn.textContent = '확인 중…';
+      YE.api('login', { name: f.name.value, pw: f.pw.value }).then(function (r) {
+        YE.auth.set(r.token, r.name);
+        var next = safeNext();
+        if (next) location.href = next; else renderList();
+      }, function (err) {
+        document.getElementById('err').textContent = err.message;
+        btn.disabled = false; btn.textContent = '로그인';
+      });
+    };
+  }
+
+  /* ---------- 게임 목록 ---------- */
+  var PHASE = { idle: '대기', open: '입장 중', countdown: '시작!', playing: '진행 중', ended: '종료' };
+
+  function renderList() {
+    app.innerHTML =
+      '<div class="ye-head"><h1>🎮 ' + esc(YE.SITE_TITLE) + '</h1>' +
+      '<div><span id="who"></span> <button class="ye-btn sm" id="out">로그아웃</button></div></div>' +
+      '<div id="adm"></div><div class="ye-games" id="list"><p class="ye-muted">불러오는 중…</p></div>';
+    document.getElementById('who').textContent = YE.auth.name + '님';
+    document.getElementById('out').onclick = function () { YE.auth.clear(); renderLogin(); };
+    refresh();
+    clearInterval(timer);
+    timer = setInterval(refresh, 5000);
+  }
+
+  function refresh() {
+    YE.api('listGames').then(draw, function (e) {
+      if (!YE.auth.token) return renderLogin();
+      document.getElementById('list').innerHTML = '<p class="ye-err">' + esc(e.message) + '</p>';
+    });
+  }
+
+  function draw(r) {
+    document.getElementById('adm').innerHTML = r.admin
+      ? '<p><a class="ye-btn sm" href="results.html">🏆 전체 결과 보기</a></p>' : '';
+    if (!r.games.length) {
+      document.getElementById('list').innerHTML = '<p class="ye-muted">등록된 게임이 없어요. (games 시트 확인)</p>';
+      return;
+    }
+    document.getElementById('list').innerHTML = r.games.map(function (g, i) {
+      var live = g.phase === 'open' || g.phase === 'countdown' || g.phase === 'playing';
+      var btn = '';
+      if (g.canHost) {
+        btn = (g.phase === 'idle')
+          ? '<a class="ye-btn sm primary" href="host.html?game=' + encodeURIComponent(g.id) + '&open=1">접속 시작</a>' +
+            '<a class="ye-btn sm" href="host.html?game=' + encodeURIComponent(g.id) + '&open=practice">🧪 연습 판</a>'
+          : '<a class="ye-btn sm" href="host.html?game=' + encodeURIComponent(g.id) + '">진행 화면</a>';
+      }
+      if (!g.isCreator) {
+        if (g.phase === 'open' || g.phase === 'countdown') btn += '<a class="ye-btn sm primary" href="' + YE.gameUrl(g.id) + '">참여하기</a>';
+        else if (g.phase === 'ended') btn += '<a class="ye-btn sm" href="' + YE.gameUrl(g.id) + '">결과 보기</a>';
+      }
+      return '<div class="ye-gcard' + (live ? ' live' : '') + '">' +
+        '<div class="no">' + (i + 1) + '</div>' +
+        '<div class="info"><b>' + esc(g.title) + '</b><small>제작 ' + esc(g.creator) + '</small>' +
+        (g.desc ? '<p>' + esc(g.desc) + '</p>' : '') + '</div>' +
+        '<div class="act"><span class="ye-badge ' + g.phase + '">' + (g.practice && g.phase !== 'idle' ? '연습 ' : '') + (PHASE[g.phase] || g.phase) + '</span>' + btn + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  if (YE.auth.token) {
+    var next = safeNext();
+    if (next) location.href = next; else renderList();
+  } else {
+    renderLogin();
+  }
+})();
+</script>
+</body>
+</html>

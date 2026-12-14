@@ -1,0 +1,122 @@
+/* 교육혁신원 연말 미니게임 · 공통 스타일 */
+:root {
+  --bg: #0f1a33; --card: #1a2747; --card2: #22325a; --line: #2f416d;
+  --text: #f5f7fc; --muted: #9eabc9; --accent: #ffc23d; --accent2: #ff8a3d;
+  --good: #3ddc97; --bad: #ff6b6b; --bar-h: 58px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+h1, h2 { margin: 0 0 .4em; line-height: 1.3; }
+.ye-muted { color: var(--muted); font-size: .92em; }
+.ye-center { text-align: center; }
+.ye-err { color: var(--bad); min-height: 1.2em; }
+.ye-ok { color: var(--good); font-weight: 700; font-size: 1.1em; }
+
+.ye-btn { display: inline-block; border: 1px solid var(--line); background: var(--card2); color: var(--text);
+  font: inherit; font-weight: 700; padding: .8em 1.3em; border-radius: 12px; cursor: pointer; text-decoration: none;
+  text-align: center; margin: .3em; touch-action: manipulation; }
+.ye-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #2a1600; border: 0; }
+.ye-btn.big { font-size: 1.5em; padding: .8em 2em; border-radius: 16px; }
+.ye-btn.sm { padding: .5em .9em; font-size: .9em; }
+.ye-btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------------- 게임 화면 ---------------- */
+body.ye-game { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ye-bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar-h); z-index: 50; display: flex; align-items: center;
+  gap: 10px; padding: 0 14px; background: #0b1430; border-bottom: 1px solid var(--line); }
+.ye-title { flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ye-time { font-size: 1.7em; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: center; }
+.ye-time::after { content: '초'; font-size: .5em; margin-left: 2px; color: var(--muted); }
+.ye-time.hurry { color: var(--bad); animation: ye-pulse .5s infinite alternate; }
+.ye-score { font-size: 1.2em; font-weight: 800; color: var(--accent); min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; }
+.ye-progress { position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: transparent; }
+.ye-progress i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .1s linear; }
+#game-area { position: fixed; top: calc(var(--bar-h) + 4px); left: 0; right: 0; bottom: 0; overflow: hidden; }
+
+.ye-overlay { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(10, 18, 40, .93); overflow-y: auto; }
+.ye-overlay.on { display: flex; }
+.ye-box { width: 100%; max-width: 440px; text-align: center; margin: auto; }
+.ye-box p { line-height: 1.6; }
+.ye-howto { background: var(--card); border-radius: 12px; padding: .8em 1em; }
+.ye-big { font-size: 2.4em; font-weight: 800; color: var(--accent); margin: .2em 0; }
+.ye-count { font-size: 7em; font-weight: 900; color: var(--accent); line-height: 1.1; animation: ye-pop .4s ease-out; }
+.ye-count.ready { font-size: 3.5em; }
+.ye-count.end { font-size: 3.5em; color: var(--text); }
+.ye-mine { font-size: 1.15em; background: var(--card); border-radius: 12px; padding: .7em; }
+.ye-mine b { color: var(--accent); }
+.ye-spin { width: 34px; height: 34px; margin: 14px auto; border-radius: 50%; border: 4px solid var(--line);
+  border-top-color: var(--accent); animation: ye-rot 0.9s linear infinite; }
+
+/* 랭킹 표 */
+.ye-rank { list-style: none; padding: 0; margin: .6em 0; text-align: left; }
+.ye-rank li { display: flex; align-items: center; gap: 10px; padding: .55em .9em; margin: 4px 0; background: var(--card);
+  border-radius: 10px; }
+.ye-rank li.first { background: linear-gradient(135deg, rgba(255,194,61,.28), rgba(255,138,61,.18)); border: 1px solid var(--accent); }
+.ye-rank li.me { outline: 2px solid var(--good); }
+.ye-rank li.gap { background: none; justify-content: center; color: var(--muted); padding: 0; }
+.ye-rank .no { width: 2em; text-align: center; font-weight: 800; }
+.ye-rank .nm { flex: 1; font-weight: 700; }
+.ye-rank .sc { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+
+/* ---------------- 일반 페이지 (목록 · 진행 화면) ---------------- */
+.ye-page { padding: 0 16px 40px; }
+.ye-wrap { max-width: 760px; margin: 0 auto; }
+.ye-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 0; flex-wrap: wrap; }
+.ye-head h1 { font-size: 1.3em; margin: 0; }
+.ye-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.ye-login { max-width: 380px; margin: 12vh auto 0; text-align: center; }
+.ye-login label { display: block; text-align: left; font-weight: 700; margin: 14px 0 6px; }
+.ye-login input { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 1.1em; padding: .7em .8em; border-radius: 10px;
+  border: 1px solid var(--line); background: #0b1430; color: var(--text); }
+.ye-login .ye-btn { width: 100%; margin: 18px 0 0; }
+
+.ye-games { display: grid; gap: 10px; }
+.ye-gcard { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px; }
+.ye-gcard .no { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--card2); display: grid; place-items: center; font-weight: 800; }
+.ye-gcard .info { flex: 1; min-width: 0; }
+.ye-gcard .info b { font-size: 1.05em; }
+.ye-gcard .info small { color: var(--muted); margin-left: 6px; }
+.ye-gcard .info p { margin: 4px 0 0; color: var(--muted); font-size: .9em; }
+.ye-gcard .act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ye-gcard.live { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.ye-badge { font-size: .78em; font-weight: 700; padding: .25em .7em; border-radius: 99px; background: var(--card2); color: var(--muted); white-space: nowrap; }
+.ye-badge.open { background: var(--good); color: #05341f; }
+.ye-badge.playing, .ye-badge.countdown { background: var(--accent); color: #2a1600; }
+.ye-badge.ended { background: #3a4670; color: var(--text); }
+
+/* 진행 화면 (프로젝터) */
+.ye-host { max-width: 1200px; margin: 0 auto; }
+.ye-host-title { text-align: center; padding: 22px 0 6px; }
+.ye-host-title h1 { font-size: 2.2em; margin: 0; }
+.ye-host-title p { margin: 6px 0 0; color: var(--muted); }
+.ye-host-grid { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; align-items: start; margin-top: 18px; }
+.ye-qr { background: #fff; border-radius: 18px; padding: 14px; }
+.ye-qr svg { display: block; width: 100%; height: auto; }
+.ye-url { word-break: break-all; text-align: center; color: var(--muted); font-size: .9em; margin-top: 8px; }
+.ye-joined-n { font-size: 3em; font-weight: 900; color: var(--accent); }
+.ye-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; }
+.ye-chips span { background: var(--card2); padding: .35em .8em; border-radius: 99px; font-weight: 700; animation: ye-pop .3s ease-out; }
+.ye-host-timer { text-align: center; padding: 30px 0; }
+.ye-host-timer .t { font-size: 12em; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.ye-host-timer .t.hurry { color: var(--bad); }
+.ye-host-rank { max-width: 720px; margin: 10px auto; font-size: 1.25em; }
+.ye-winner { text-align: center; font-size: 2em; font-weight: 900; margin: 10px 0; }
+.ye-winner b { color: var(--accent); }
+.ye-actions { text-align: center; margin-top: 18px; }
+
+@media (max-width: 760px) {
+  .ye-host-grid { grid-template-columns: 1fr; }
+  .ye-host-timer .t { font-size: 7em; }
+}
+@keyframes ye-rot { to { transform: rotate(360deg); } }
+@keyframes ye-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes ye-pulse { to { opacity: .55; } }
+.ye-card .ye-btn.big { display: block; width: 100%; margin: .3em 0; }
+.ye-tag { display: inline-block; background: rgba(61,220,151,.15); color: var(--good); border: 1px solid rgba(61,220,151,.5);
+  border-radius: 99px; padding: .35em 1em; font-weight: 700; font-size: .92em; margin: .3em 0; }

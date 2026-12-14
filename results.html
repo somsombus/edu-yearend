@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전체 결과</title>
+<script src="common/ye.js"></script>
+</head>
+<body class="ye-page">
+<main class="ye-wrap">
+  <div class="ye-head"><h1>🏆 게임별 1위</h1><a class="ye-btn sm" href="index.html">← 게임 목록</a></div>
+  <div id="list" class="ye-games"><p class="ye-muted">불러오는 중…</p></div>
+  <p class="ye-muted">각 게임의 가장 최근 본 게임 라운드 기준입니다. (연습 판 제외) 전체 기록은 구글 시트 scores 탭에 있어요.</p>
+</main>
+<script>
+(function () {
+  if (!YE.auth.token) return YE.goLogin();
+  var esc = YE.esc;
+  function load() {
+    YE.api('summary').then(function (r) {
+      document.getElementById('list').innerHTML = r.games.map(function (g, i) {
+        var t = g.top3;
+        return '<div class="ye-gcard"><div class="no">' + (i + 1) + '</div>' +
+          '<div class="info"><b>' + esc(g.title) + '</b><small>제작 ' + esc(g.creator) + ' · ' + g.count + '명 참가</small>' +
+          '<p>' + (t.length ? t.map(function (x) { return (x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : '🥉') + ' ' + esc(x.name) + ' ' + x.score.toLocaleString() + '점'; }).join(' &nbsp; ') : '아직 기록 없음') + '</p></div>' +
+          '<div class="act"><span class="ye-badge ' + g.phase + '">' + (t[0] ? '1위 ' + esc(t[0].name) : '-') + '</span></div></div>';
+      }).join('');
+    }, function (e) { document.getElementById('list').innerHTML = '<p class="ye-err">' + esc(e.message) + '</p>'; });
+  }
+  load(); setInterval(load, 5000);
+})();
+</script>
+</body>
+</html>

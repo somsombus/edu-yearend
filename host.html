@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>진행 화면</title>
+<script src="common/ye.js"></script>
+<script src="common/qrcode.js"></script>
+</head>
+<body class="ye-page">
+<main class="ye-host" id="app"><p class="ye-muted ye-center" style="padding-top:20vh">불러오는 중…</p></main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var esc = YE.esc;
+  var gid = YE.param('game');
+  var info = null, view = '', pollT = null, tickT = null, rankT = null;
+
+  if (!YE.auth.token) return YE.goLogin();
+  if (!gid) { app.innerHTML = '<p class="ye-err ye-center">게임이 지정되지 않았어요.</p>'; return; }
+
+  function call(action, extra) {
+    var params = { gameId: gid };
+    for (var k in extra || {}) params[k] = extra[k];
+    return YE.api(action, params).catch(function (e) { alert(e.message); throw e; });
+  }
+
+  function head() {
+    return '<div class="ye-host-title">' +
+      (info.practice && info.phase !== 'idle' ? '<span class="ye-tag">🧪 연습 판 · 순위에 반영되지 않아요</span>' : '') +
+      '<h1>' + esc(info.game.title) + '</h1>' +
+      '<p>제작 ' + esc(info.game.creator) + (info.game.desc ? ' · ' + esc(info.game.desc) : '') + '</p></div>';
+  }
+
+  function render() {
+    var ph = info.phase;
+    var v = ph + ':' + info.roundId;
+    if (v === view) return update();
+    view = v;
+    clearInterval(tickT); clearTimeout(rankT);
+
+    if (ph === 'idle') {
+      app.innerHTML = head() +
+        '<div class="ye-actions" style="margin-top:10vh"><button class="ye-btn primary big" id="open">📱 접속 시작 (본 게임)</button>' +
+        '<button class="ye-btn big" id="openP">🧪 연습 판 열기</button>' +
+        '<p class="ye-muted">누르면 QR코드가 나타나고 참가자 입장이 시작됩니다.<br>연습 판은 순위·시상에 반영되지 않아요. 끝나면 [본 게임 접속 시작]을 누르세요.</p></div>' + foot();
+      document.getElementById('open').onclick = function () { openRound(false); };
+      document.getElementById('openP').onclick = function () { openRound(true); };
+    }
+    else if (ph === 'open') {
+      var url = YE.gameUrl(gid);
+      app.innerHTML = head() +
+        '<div class="ye-host-grid">' +
+        '  <div><div class="ye-qr" id="qr"></div><div class="ye-url">' + esc(url) + '</div></div>' +
+        '  <div class="ye-card">' +
+        '    <div class="ye-muted">입장한 참가자</div><div class="ye-joined-n" id="jn">0명</div>' +
+        '    <div class="ye-chips" id="chips"></div>' +
+        '    <button class="ye-btn primary big" id="start">▶ 게임 시작</button>' +
+        '    <p class="ye-muted">누르면 카운트다운 후 모두 동시에 1분간 플레이합니다.</p>' +
+        '  </div>' +
+        '</div>' + foot();
+      drawQR(url);
+      document.getElementById('start').onclick = function () {
+        if (!info.joinedCount && !confirm('아직 입장한 참가자가 없어요. 그래도 시작할까요?')) return;
+        this.disabled = true;
+        call('startRound').then(function (r) { info = r; render(); clearTimeout(pollT); pollT = setTimeout(poll, 4000); }, function () { document.getElementById('start').disabled = false; });
+      };
+      update();
+    }
+    else if (ph === 'countdown' || ph === 'playing') {
+      app.innerHTML = head() +
+        '<div class="ye-host-timer"><div class="ye-muted" id="lbl">곧 시작합니다</div><div class="t" id="t">60</div>' +
+        '<p class="ye-muted" id="pc"></p></div>' + foot();
+      tickT = setInterval(tick, 100); tick();
+      update();
+    }
+    else if (ph === 'ended') {
+      app.innerHTML = head() +
+        '<div class="ye-winner" id="win"></div>' +
+        '<div class="ye-host-rank" id="rank"><p class="ye-muted ye-center">집계 중…</p></div>' +
+        '<p class="ye-muted ye-center" id="cnt"></p>' +
+        (info.practice
+          ? '<div class="ye-actions"><button class="ye-btn primary big" id="real">📱 본 게임 접속 시작</button>' +
+            '<button class="ye-btn" id="moreP">🧪 연습 한 번 더</button>' +
+            '<p class="ye-muted">참가자 화면은 자동으로 본 게임 대기실로 넘어갑니다. (QR 다시 찍을 필요 없음)</p></div>'
+          : '<div class="ye-actions"><button class="ye-btn" id="again">↻ 다시 진행 (새 라운드)</button></div>') + foot();
+      if (info.practice) {
+        document.getElementById('real').onclick = function () { openRound(false); };
+        document.getElementById('moreP').onclick = function () { openRound(true); };
+      } else {
+        document.getElementById('again').onclick = function () {
+          if (confirm('새 라운드를 시작할까요?\n지금 순위는 화면에서 사라지고 새 기록으로 1위를 정합니다.\n(이전 기록은 scores 시트에 남아 있어요)')) openRound(false);
+        };
+      }
+      loadRanking();
+    }
+  }
+
+  function foot() {
+    return '<div class="ye-actions"><a class="ye-btn sm" href="index.html">← 게임 목록</a></div>';
+  }
+
+  function update() {
+    var jn = document.getElementById('jn');
+    if (jn) {
+      jn.textContent = info.joinedCount + '명';
+      var chips = document.getElementById('chips');
+      var names = info.joined || [];
+      if (chips.childElementCount !== names.length) chips.innerHTML = names.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('');
+    }
+    var pc = document.getElementById('pc');
+    if (pc) pc.textContent = info.joinedCount + '명 플레이 중';
+  }
+
+  function tick() {
+    var t = YE.serverNow(), end = info.startAt + info.playMs;
+    var el = document.getElementById('t'), lbl = document.getElementById('lbl');
+    if (!el) return;
+    if (t < info.startAt) { lbl.textContent = '곧 시작합니다'; el.textContent = Math.ceil((info.startAt - t) / 1000); el.classList.remove('hurry'); }
+    else if (t < end) { lbl.textContent = '남은 시간'; var s = Math.ceil((end - t) / 1000); el.textContent = s; el.classList.toggle('hurry', s <= 10); }
+    else { clearInterval(tickT); el.textContent = '0'; lbl.textContent = '종료!'; clearTimeout(pollT); pollT = setTimeout(poll, 1200); }
+  }
+
+  function loadRanking() {
+    YE.api('ranking', { gameId: gid }).then(function (r) {
+      if (!document.getElementById('rank')) return;
+      if (r.roundId !== info.roundId || r.phase !== 'ended') return poll();
+      var top = r.rows[0];
+      document.getElementById('win').innerHTML = top ? (info.practice ? '🧪 연습 판 1위 <b>' : '🏆 1위 <b>') + esc(top.name) + '</b> · ' + top.score.toLocaleString() + '점' : '';
+      document.getElementById('rank').innerHTML = YE.rankTable(r.rows, '', 10);
+      document.getElementById('cnt').textContent = r.submittedCount < r.joinedCount
+        ? '점수 집계 중… (' + r.submittedCount + '/' + r.joinedCount + '명 제출)'
+        : '집계 완료 · ' + r.submittedCount + '명 참가';
+      clearTimeout(rankT); rankT = setTimeout(loadRanking, 2500);
+    }).catch(function () { clearTimeout(rankT); rankT = setTimeout(loadRanking, 4000); });
+  }
+
+  function openRound(practice) {
+    call('openRound', { practice: !!practice }).then(function (r) {
+      info = r; render();
+      clearTimeout(pollT); pollT = setTimeout(poll, 2000); // 입장 인원 갱신 재개
+    });
+  }
+
+  function drawQR(text) {
+    try {
+      var qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+      document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    } catch (e) { document.getElementById('qr').textContent = text; }
+  }
+
+  function poll() {
+    clearTimeout(pollT);
+    YE.api('gameInfo', { gameId: gid }).then(function (r) {
+      info = r;
+      if (!r.canHost) { app.innerHTML = '<p class="ye-err ye-center" style="padding-top:20vh">이 게임의 제작자(또는 관리자)만 진행할 수 있어요.</p>'; return; }
+      render();
+      if (r.phase !== 'ended') pollT = setTimeout(poll, r.phase === 'open' ? 2000 : 4000);
+    }, function (e) {
+      if (/등록되지 않은/.test(e.message)) { app.innerHTML = '<p class="ye-err ye-center" style="padding-top:20vh">' + esc(e.message) + '</p>'; return; }
+      pollT = setTimeout(poll, 3000);
+    });
+  }
+
+  // 시작: ?open=1 이고 대기 상태면 바로 접속 시작
+  var autoOpen = YE.param('open'); // '1' = 본 게임, 'practice' = 연습 판
+  if (autoOpen) history.replaceState(null, '', 'host.html?game=' + encodeURIComponent(gid)); // 새로고침 시 재오픈 방지
+  YE.api('gameInfo', { gameId: gid }).then(function (r) {
+    info = r;
+    if (r.canHost && r.phase === 'idle' && autoOpen) return call('openRound', { practice: autoOpen === 'practice' }).then(function (x) { info = x; });
+  }).then(poll, function (e) {
+    app.innerHTML = '<p class="ye-err ye-center" style="padding-top:20vh">' + esc(e.message) + '</p>';
+  });
+})();
+</script>
+</body>
+</html>
