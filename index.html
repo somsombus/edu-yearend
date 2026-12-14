@@ -72,8 +72,10 @@
   }
 
   function draw(r) {
-    document.getElementById('adm').innerHTML = r.admin
-      ? '<p><a class="ye-btn sm" href="results.html">🏆 전체 결과 보기</a></p>' : '';
+    document.getElementById('adm').innerHTML =
+      '<p><a class="ye-btn sm primary" href="tree.html">🎄 트리에 한마디 달기</a>' +
+      (r.admin ? '<a class="ye-btn sm" href="tree.html?screen=1">🖥 트리 큰 화면</a>' +
+                 '<a class="ye-btn sm" href="results.html">🏆 전체 결과 보기</a>' : '') + '</p>';
     if (!r.games.length) {
       document.getElementById('list').innerHTML = '<p class="ye-muted">등록된 게임이 없어요. (games 시트 확인)</p>';
       return;
