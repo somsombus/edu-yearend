@@ -1,5 +1,5 @@
-/* 교육혁신원 Year “End Game” (2026 연말모임) · '눈 내리는 마을' 테마
- * - 적용 화면: 로그인 · 메인(index.html) · 휴대폰 한마디 트리(tree.html) · 프로젝터 큰 화면(tree.html?screen=1)
+/* 교육혁신원 2026 Year “End Game” (2026 연말모임) · '눈 내리는 마을' 테마
+ * - 적용 화면: 로그인 · 메인(index.html, 트리 + 메뉴) · 미니게임(games.html) · 한마디 트리(tree.html) · 프로젝터 큰 화면(tree.html?screen=1)
  *   — body에 class="sv"가 붙은 화면만. 게임·진행·결과 화면은 기존 ye.css 그대로
  * - 분위기: 해 질 녘 푸른 하늘, 눈 덮인 산과 마을, 세리프 제목, 내리는 눈, 둥근 버튼 (참고: 'The Christmas World')
  * - 휴대폰 30대가 동시에 보는 화면이라 가볍게: 그림은 SVG 한 번 그리기, 움직임은 transform/opacity만,
@@ -68,6 +68,7 @@ body.sv .yt-toast { background: var(--sv-pill); color: #fff; border-radius: 999p
 .sv-links { display: flex; gap: 2px; margin-right: 6px; }
 .sv-links a { color: rgba(255, 255, 255, .82); text-decoration: none; font-size: 14px; padding: 9px 12px; border-radius: 999px; }
 .sv-links a.on { color: #fff; background: rgba(255, 255, 255, .14); }
+.sv-home { margin-right: 2px; } /* 미니게임 · 한마디 트리 화면: 처음 화면(메뉴)으로 */
 
 .sv-head { position: relative; z-index: 3; text-align: center; padding: 8px 20px 0; }
 .sv-kicker { margin: 0 0 6px; font-family: var(--sv-serif); font-style: italic; font-weight: 400; font-size: 15px; line-height: 1.3;
@@ -77,12 +78,12 @@ body.sv .yt-toast { background: var(--sv-pill); color: #fff; border-radius: 999p
   font-size: clamp(42px, 11.5vw, 86px); line-height: 1.04; text-shadow: 0 4px 34px rgba(8, 16, 38, .45); word-break: keep-all; }
 .sv-title .the { display: block; padding-left: 3.2em; margin-bottom: -.04em; font-style: italic; font-weight: 400; font-size: .46em; line-height: 1;
   font-variant-numeric: lining-nums; }
-/* 행사 이름 (로그인·메인): 자간 넓힌 작은 '교육혁신원' + 큰 Year “End Game” (한 줄 고정 — 360px 휴대폰에서도 줄바꿈 없음) */
-.sv-title--event { font-size: clamp(36px, 10.4vw, 84px); }
+/* 행사 이름 (로그인·메인): 자간 넓힌 작은 '교육혁신원' + 큰 2026 Year “End Game” (한 줄 고정 — 320px 휴대폰에서도 줄바꿈 없음) */
+.sv-title--event { font-size: clamp(26px, 8.2vw, 80px); }
 .sv-title--event .org { display: block; margin-bottom: .36em; padding-left: .3em; font-size: max(14px, .27em); line-height: 1.2;
   letter-spacing: .3em; color: rgba(255, 255, 255, .9); }
 .sv-title--event .nm { display: block; white-space: nowrap; }
-.sv-title--event i { font-weight: 400; }
+.sv-title--event i { font-weight: 400; font-variant-numeric: lining-nums; }
 .sv-title--event .qt { color: var(--sv-gold); }
 .sv-sub { margin: 12px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, .74); }
 
@@ -107,6 +108,14 @@ body.sv .sv-tree .yt-light.on::after { inset: 1px; border: 2px solid #fff; box-s
 body.sv .sv-tree .yt-light.intro::before { animation: sv-light-on .7s ease-out both, yt-twinkle 2.6s ease-in-out infinite;
   animation-delay: calc(var(--i, 0) * 60ms), calc(var(--i, 0) * 60ms + .7s); }
 body.sv .sv-tree .yt-light.intro::after { animation: sv-ring .5s ease both; animation-delay: calc(var(--i, 0) * 60ms + .4s); }
+body.sv .sv-tree .yt-light.deco { pointer-events: none; } /* 메인 트리 장식 불빛 (누르는 기능 없음) */
+
+/* 한마디 트리 화면 · 큰 화면: 줄기와 눈 더미까지 보이는 큰 트리
+ * 눈 언덕보다 앞에 세워 줄기가 가려지지 않게 (눈송이는 그 앞으로 내림) */
+body.sv .sv-tree--full { z-index: 5; aspect-ratio: 460 / 520; }
+.sv-hero--tree .sv-stage { height: clamp(320px, min(64svh, 112vw), 760px); } /* 화면 폭을 넘지 않는 가장 큰 크기 */
+body.sv .sv-tree--full .yt-light { width: max(26px, 7.2%); height: auto; aspect-ratio: 1; }
+body.sv .sv-tree--full .yt-light::before { inset: 24%; }
 
 /* 눈 언덕 + 한마디 */
 .sv-ground { position: relative; z-index: 4; padding: 0 16px 30px; background: var(--sv-snow); color: var(--sv-ink); text-align: center; }
@@ -120,6 +129,34 @@ body.sv .sv-tree .yt-light.intro::after { animation: sv-ring .5s ease both; anim
 .sv-quote.flip { animation: sv-rise .45s ease both; }
 .sv-qpos { min-height: 1.2em; margin: 2px 0 0; font-size: 12px; color: var(--sv-ink3); font-variant-numeric: tabular-nums; }
 .sv-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+
+/* ---------- 메인 메뉴: 1부 미니게임 · 2부 한마디 트리 ---------- */
+.sv-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 560px; margin: 8px auto 0; }
+.sv-mcard { display: flex; flex-direction: column; align-items: center; padding: 14px 10px 16px; border-radius: 24px; background: #fff;
+  color: var(--sv-ink); text-decoration: none; text-align: center; touch-action: manipulation; transition: transform .15s ease;
+  box-shadow: 0 26px 50px -30px rgba(47, 67, 94, .55), 0 2px 8px rgba(47, 67, 94, .06); }
+.sv-mcard:active { transform: scale(.98); }
+.sv-mcard:focus-visible { outline: 2px solid var(--sv-gold); outline-offset: 3px; }
+.sv-mcard .sv-box, .sv-mcard .sv-mini { width: 96px; height: 82px; margin: 0 0 4px; overflow: visible; }
+.sv-mcard small { font-family: var(--sv-serif); font-style: italic; font-size: 12px; color: var(--sv-ink3); }
+.sv-mcard b { margin: 2px 0 4px; font-family: var(--sv-serif); font-weight: 500; font-synthesis: none; font-size: 21px; line-height: 1.25; }
+.sv-mcard em { min-height: 3em; font-style: normal; font-size: 12.5px; line-height: 1.5; color: var(--sv-ink2); word-break: keep-all; }
+.sv-mcard .go { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-top: 10px; padding: 0 20px;
+  border-radius: 999px; background: var(--sv-pill); color: #fff; font-size: 14px; font-weight: 500; }
+.sv-mcard.live { box-shadow: 0 26px 50px -24px rgba(200, 50, 60, .45), 0 0 0 2px rgba(200, 50, 60, .85); }
+.sv-mcard.live em { color: var(--sv-red); font-weight: 700; }
+.sv-mcard.live .go { background: var(--sv-red); }
+.sv-mcard.live .sv-box .lid { transform: translate(-3px, -16px) rotate(-12deg); } /* 게임이 열리면 메뉴의 선물도 열림 */
+.sv-mcard.live .sv-box .spark { opacity: 1; animation: sv-spark 1.4s ease-in-out infinite alternate; }
+.sv-hero--main .sv-adm { margin: 18px 0 0; }
+
+/* ---------- 미니게임 화면: 마을만 보이는 낮은 머리 + 선물상자 ---------- */
+.sv-hero--games .sv-stage { height: clamp(120px, 20svh, 230px); }
+.sv-hero--games .sv-aura { display: none; }
+.sv-hero--games .sv-ground { padding-bottom: 0; }
+.sv-hero--games .sv-adm { margin: 12px 0 0; }
+.sv-sec.sv-sec--gifts { padding-top: 6px; } /* 아래 '넓은 화면'의 .sv-sec 여백보다 우선 */
+.sv-nextpart { margin: 6px 0 0; text-align: center; }
 
 /* 지금 열린 게임 바로가기 */
 #yt-live:empty { display: none; }

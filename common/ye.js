@@ -548,7 +548,7 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
           '<p class="ye-muted">5초 뒤 자동으로 입장해요</p></div>';
       }
       return '<p class="ye-muted">다음 게임이 열리면 이 화면에서 자동으로 넘어가요.</p>' +
-        '<a class="ye-btn sm" href="' + BASE + 'index.html">게임 목록</a>';
+        '<a class="ye-btn sm" href="' + BASE + 'games.html">게임 목록</a>';
     }
     /* 집계 중에는 3초, 다 모이면 6초마다 확인 (다음 게임 열림도 이때 알아챔) */
     function gap(r) { return r.submittedCount < r.joinedCount && Date.now() < deadline ? 3000 : 6000; }

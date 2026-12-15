@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>한마디 트리 · 교육혁신원 Year “End Game”</title>
-<script src="common/ye.js?v=2"></script>
-<script src="common/tree.js?v=2"></script>
-<script src="common/qrcode.js?v=2"></script>
-<!-- '눈 내리는 마을' 테마 (휴대폰 화면 · 프로젝터 큰 화면 ?screen=1 공용) -->
+<title>한마디 트리 · 교육혁신원 2026 Year “End Game”</title>
+<script src="common/ye.js?v=3"></script>
+<script src="common/tree.js?v=3"></script>
+<script src="common/qrcode.js?v=3"></script>
+<!-- '눈 내리는 마을' 테마 (메뉴 2부: 한마디 트리 — 휴대폰 화면 · 프로젝터 큰 화면 ?screen=1 공용, 줄기까지 보이는 큰 트리) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
   href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="common/village.css?v=2">
+<link rel="stylesheet" href="common/village.css?v=3">
 </head>
 <body class="ye-page">
 <main class="ye-wrap" id="app"></main>
@@ -23,7 +23,7 @@
   var SCREEN = YE.param('screen') === '1';
 
   if (!SCREEN) {
-    /* ---------- 휴대폰: 눈 내리는 마을 트리 + 한마디 걸기 + 걸린 한마디 목록 ---------- */
+    /* ---------- 휴대폰: 줄기까지 보이는 큰 트리 + 한마디 걸기 + 걸린 한마디 목록 ---------- */
     document.body.className = 'sv';
     app.className = '';
     YETree.intro(); // 첫 방문 인사 (세션당 한 번)
@@ -33,6 +33,7 @@
       '<h2 class="sv-h2">트리에 걸린 한마디</h2>' +
       '<p class="sv-lead">새 한마디는 자동으로 올라와요.</p>' +
       '<ul class="yt-list" id="yt-list"></ul>' +
+      '<p class="sv-nextpart"><a class="sv-more" href="games.html">← 미니게임 목록</a></p>' +
       '</div></section>' + YETree.footHTML();
     YETree.bindNav();
     YETree.mount({ listEl: document.getElementById('yt-list'), intro: true }); // 불빛이 하나씩 켜짐

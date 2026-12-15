@@ -13,9 +13,9 @@
 <script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
 
 <style>
-  /* ▼ 게임 스타일 — 자유롭게 바꾸세요 (#game-area 안쪽만) */
+  /* ▼ 게임 스타일 — 자유롭게 바꾸세요. 단, 선택자는 모두 #game-area 로 시작 (엔진 화면을 건드리지 않게) */
   #game-area { background: #fff8ec; }
-  #tap-target {
+  #game-area #tap-target {
     position: absolute; width: 90px; height: 90px; border-radius: 50%;
     border: 0; font-size: 48px; background: #ffd166; box-shadow: 0 6px 0 #e0a800;
   }
@@ -29,25 +29,31 @@
 <script>
 /* =========================================================================
    [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
    1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
 
       "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
        - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
        - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
        - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
-       - onStart(area)에서 게임을 처음 상태로 만들고 시작, onEnd()에서 모든 움직임을 멈춰
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
        - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
        - 스마트폰 세로 화면에서 터치로 조작
-       - 이미지·소리 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
-       - 효과음은 엔진이 기본으로 내. 게임만의 소리는 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고
-         AudioContext나 new Audio()는 쓰지 마
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
        - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
        - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
 
       ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
         게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
 
-   2) 내 PC에서 파일을 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
       (인터넷 연결 필요 · 점수는 저장되지 않음)
 
    [엔진이 제공하는 기능]
@@ -58,7 +64,8 @@
      YearEndGame.timeLeft()   남은 시간(초)
      YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
      YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
-     ※ 카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
        점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
    ========================================================================= */
 

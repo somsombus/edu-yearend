@@ -1,9 +1,9 @@
 /* =====================================================================
- * 한마디 트리 · '눈 내리는 마을' 화면 조각 (로그인·메인·tree.html 공용)
- *  - 로그인/메인/휴대폰 트리/프로젝터 큰 화면: 해 질 녘 눈 덮인 마을 + 불빛 전나무 (스타일은 village.css)
- *  - 큰 화면(tree.html?screen=1): heroHTML({page:'screen'}) — 한 화면에 트리 · QR · 크게 보이는 한마디
+ * '눈 내리는 마을' 화면 조각 (로그인·메인·미니게임·한마디 트리 공용)
+ *  - 메뉴별 화면: 메인(index.html, 트리 + 메뉴) · 미니게임(games.html, 선물상자) · 한마디 트리(tree.html, 줄기까지 보이는 큰 트리)
+ *  - 큰 화면(tree.html?screen=1): heroHTML({page:'screen'}) — 한 화면에 큰 트리 · QR · 크게 보이는 한마디
  *  - TREE_SVG(예전 선 트리)는 이전 버전 tree.html과의 호환용으로만 남겨 둠
- *  - 불빛을 누르면 종소리와 함께 한마디가 보임 · ‹ › 로 한마디 넘겨 보기
+ *  - 한마디 트리: 불빛을 누르면 종소리와 함께 한마디가 보임 · ‹ › 로 한마디 넘겨 보기 (메인 트리 불빛은 장식)
  *  - 그림은 모두 SVG 한 번 그리기, 움직임은 transform/opacity만 → 휴대폰 30대가 동시에 봐도 가볍게
  *  - ye.js 다음에 불러옵니다.
  * ===================================================================== */
@@ -71,22 +71,59 @@
     }).join('');
   }
 
-  // 메인 트리: 큰 화면 트리와 같은 틀(꼭대기 230,40 · 밑변 y≈400) → 불빛 자리(SLOTS)를 그대로 씀
-  var PINE_SVG =
-    '<svg viewBox="0 0 460 500" aria-hidden="true">' +
-    '<defs><linearGradient id="svPine" x1="0" y1="0" x2="1" y2="0">' +
+  // 전나무 윗부분(층 · 꼬마전구 줄 · 별): 메인 트리와 큰 트리가 같은 모양(꼭대기 230,40 · 밑변 y≈410) → 불빛 자리를 같이 씀
+  var PINE_DEFS = '<linearGradient id="svPine" x1="0" y1="0" x2="1" y2="0">' +
     '<stop offset="0" stop-color="#346352"/><stop offset=".55" stop-color="#234A40"/><stop offset="1" stop-color="#16322C"/></linearGradient>' +
     '<radialGradient id="svStar"><stop offset="0" stop-color="#FFE6AE" stop-opacity=".95"/><stop offset=".35" stop-color="#F2C46D" stop-opacity=".35"/>' +
-    '<stop offset="1" stop-color="#F2C46D" stop-opacity="0"/></radialGradient></defs>' +
-    '<rect x="216" y="396" width="28" height="64" fill="#4A3328"/>' +
+    '<stop offset="1" stop-color="#F2C46D" stop-opacity="0"/></radialGradient>';
+  var PINE_TOP =
     pine(230, [[280, 95, 410, 200, 10], [195, 60, 325, 162, 8], [110, 26, 240, 118, 6], [40, 0, 150, 70, 4]],
       { fill: 'url(#svPine)', snow: '#F3EEF3', sw: 5, dip: 14 }) +
     '<g fill="none" stroke="#F7D88E" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0 10" opacity=".75">' +
     '<path d="M186 128Q230 150 276 126"/><path d="M152 206Q230 236 310 200"/>' +
     '<path d="M118 292Q236 328 348 284"/><path d="M86 378Q230 412 376 370"/></g>' +
     '<circle class="sv-starglow" cx="230" cy="36" r="46" fill="url(#svStar)"/>' +
-    '<path d="M230 18L234.4 29.9L247.1 30.4L237.1 38.3L240.6 50.6L230 43.5L219.4 50.6L222.9 38.3L212.9 30.4L225.6 29.9Z" fill="#F6CF6E" stroke="#FFE9B8" stroke-width="1"/>' +
-    '</svg>';
+    '<path d="M230 18L234.4 29.9L247.1 30.4L237.1 38.3L240.6 50.6L230 43.5L219.4 50.6L222.9 38.3L212.9 30.4L225.6 29.9Z" fill="#F6CF6E" stroke="#FFE9B8" stroke-width="1"/>';
+
+  // 메인·로그인 트리 (viewBox 460×500): 아랫부분은 눈 언덕에 묻혀 보임
+  var PINE_SVG = '<svg viewBox="0 0 460 500" aria-hidden="true"><defs>' + PINE_DEFS + '</defs>' +
+    '<rect x="216" y="396" width="28" height="64" fill="#4A3328"/>' + PINE_TOP + '</svg>';
+
+  // 한마디 트리 화면·큰 화면용 큰 트리 (viewBox 460×520): 줄기와 눈 더미까지 보임
+  // 눈 더미는 아래 눈밭과 같은 색이라 트리가 눈밭 위에 서 있는 것처럼 이어짐
+  var FULL_VH = 520;
+  var FULL_PINE_SVG = '<svg viewBox="0 0 460 ' + FULL_VH + '" aria-hidden="true"><defs>' + PINE_DEFS +
+    '<linearGradient id="svTrunk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6B4A35"/><stop offset="1" stop-color="#3B271E"/></linearGradient></defs>' +
+    '<path d="M96 520C124 496 176 482 230 482C284 482 336 496 364 520Z" fill="#F7F3F6"/>' +
+    '<path d="M230 482C284 482 336 496 364 520H300C288 504 264 492 230 488Z" fill="#E7E1EB"/>' +
+    '<ellipse cx="230" cy="487" rx="46" ry="5" fill="#B9C4D9" opacity=".55"/>' +
+    '<path d="M212 402H248L252 490H208Z" fill="url(#svTrunk)"/>' +
+    '<path d="M223 434v40M238 448v32" stroke="#2F1F18" stroke-width="2" stroke-linecap="round" opacity=".35"/>' +
+    '<path d="M202 490Q230 479 258 490Q250 497 230 497Q210 497 202 490Z" fill="#fff"/>' +
+    PINE_TOP + '</svg>';
+
+  // 메인 메뉴 아이콘: 작은 전나무
+  var MINI_TREE_SVG = '<svg class="sv-mini" viewBox="0 0 120 120" aria-hidden="true">' +
+    '<ellipse cx="60" cy="112" rx="34" ry="5" fill="#2F435E" opacity=".14"/>' +
+    '<rect x="55" y="92" width="10" height="20" fill="#5A3D2E"/>' +
+    pine(60, [[62, 24, 98, 44, 6], [40, 13, 72, 34, 5], [20, 0, 48, 22, 4]], { fill: '#2C5A4A', snow: '#FFFFFF', sw: 2.6, dip: 6 }) +
+    '<circle cx="48" cy="62" r="3.2" fill="#F2C46D"/><circle cx="71" cy="82" r="3.2" fill="#FF9EB5"/><circle cx="64" cy="46" r="2.8" fill="#7FD6E8"/>' +
+    '<circle cx="44" cy="86" r="3.2" fill="#8EE6B5"/><circle cx="76" cy="60" r="2.8" fill="#F2C46D"/>' +
+    '<path d="M60 5L62.6 12.2H70.2L64.1 16.7L66.4 23.9L60 19.5L53.6 23.9L55.9 16.7L49.8 12.2H57.4Z" fill="#F6CF6E"/></svg>';
+
+  // 선물상자 (미니게임 목록 · 메인 메뉴): 포장지·리본 색은 --wrap · --ribbon
+  var WRAPS = [['#C8323C', '#F2C46D'], ['#2F6B57', '#F3E9D2'], ['#33507F', '#F2C46D'], ['#D49A3A', '#B8323A'], ['#76507E', '#F3E9D2'], ['#2D7480', '#F7D58B']];
+  var GIFT_SVG = '<svg class="sv-box" viewBox="0 0 140 120" aria-hidden="true">' +
+    '<ellipse cx="70" cy="110" rx="48" ry="6" fill="#2F435E" opacity=".16"/>' +
+    '<rect class="w" x="30" y="58" width="80" height="50" rx="3"/><rect x="70" y="58" width="40" height="50" fill="#0B1530" opacity=".1"/>' +
+    '<rect class="rb" x="64" y="58" width="12" height="50"/>' +
+    '<g class="lid"><rect class="w" x="25" y="45" width="90" height="16" rx="3"/><rect x="70" y="45" width="45" height="16" fill="#0B1530" opacity=".12"/>' +
+    '<rect class="rb" x="64" y="45" width="12" height="16"/>' +
+    '<path d="M27 47q14-5 28-1t30-1 28 2v3q-14-2-28-1t-30 1-28-1z" fill="#fff" opacity=".92"/>' +
+    '<path class="rb" d="M70 45C58 28 40 30 48 42c4 5 14 4 22 3z"/><path class="rb" d="M70 45C82 28 100 30 92 42c-4 5-14 4-22 3z"/>' +
+    '<circle class="rb" cx="70" cy="44" r="5"/><circle cx="70" cy="44" r="5" fill="#0B1530" opacity=".12"/></g>' +
+    '<g class="spark" fill="#F6CF6E"><path d="M22 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M118 22l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/>' +
+    '<path d="M112 54l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/></g></svg>';
 
   // 양옆 배경 전나무 (그라데이션 없이 단색 → id 충돌 없음)
   function sideSVG(cls, fill) {
@@ -172,21 +209,23 @@
       on: svg('M4 9.5h3.2L12 5.8v12.4l-4.8-3.7H4zM15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8'),
       off: svg('M4 9.5h3.2L12 5.8v12.4l-4.8-3.7H4zM16 9.5l5 5M21 9.5l-5 5'),
       out: svg('M10 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H10M14 8l4 4-4 4M18 12H9'),
+      home: svg('M4 11.2L12 4.5l8 6.7M6.5 9.6V19h4.3v-5.2h2.4V19h4.3V9.6'),
       prev: svg('M14.5 6l-6 6 6 6'),
       next: svg('M9.5 6l6 6-6 6')
     };
   })();
 
-  /* 불빛 자리: 트리 윤곽(꼭짓점 230,40 · 밑변 y=400, x 60~400) 안쪽에 고르게 */
-  var SLOTS = (function () {
-    var list = [], rows = 10;
+  /* 불빛 자리: 트리 윤곽(꼭짓점 230,40 · 밑변 y=400, x 60~400) 안쪽에 고르게 (단위: SVG 좌표)
+   * rows 줄, 한 줄 안의 간격 gap → 메인 장식 22자리 · 한마디 트리 70자리 */
+  function makeSlots(rows, gap) {
+    var list = [];
     for (var k = 0; k < rows; k++) {
       var y = 92 + k * (292 / (rows - 1));
       var half = (y - 40) / 360 * 170 - 26;
-      var n = Math.max(1, Math.floor(half * 2 / 36) + 1);
+      var n = Math.max(1, Math.floor(half * 2 / gap) + 1);
       for (var j = 0; j < n; j++) {
         var x = n === 1 ? 230 : 230 - half + (2 * half) * j / (n - 1);
-        list.push({ x: (x + (k % 2 ? 6 : -6)) / 460 * 100, y: y / 500 * 100 });
+        list.push({ x: x + (k % 2 ? 6 : -6), y: y });
       }
     }
     var seed = 11; // 고정된 순서로 섞기 → 모든 화면에서 같은 자리
@@ -196,50 +235,60 @@
       var t = list[i]; list[i] = list[r]; list[r] = t;
     }
     return list;
-  })();
+  }
+  var DECO_SLOTS = makeSlots(6, 44);  // 메인 트리 장식 불빛
+  var SLOTS = makeSlots(13, 28);      // 한마디 트리 (한마디 하나 = 불빛 하나, 최근 70개)
 
   /* ---------------- 화면 조각 ---------------- */
-  /* 상단 바: (큰 화면) 목록으로 · 로고 · (넓은 화면) 메뉴 · 효과음 · 로그아웃 */
+  /* 상단 바: (큰 화면) 처음 화면으로 · (메뉴 화면) 홈 버튼 · 로고 · (넓은 화면) 메뉴 · 효과음 · 로그아웃 */
   function topHTML(page) {
-    var login = page === 'login', screen = page === 'screen';
+    var login = page === 'login', screen = page === 'screen', sub = page === 'games' || page === 'tree';
     return '<header class="sv-top">' +
-      (screen ? '<a class="sv-back" href="' + B + 'index.html">← 목록</a>' : '') +
+      (screen ? '<a class="sv-back" href="' + B + 'index.html">← 처음 화면</a>' : '') +
+      (sub ? '<a class="sv-round sv-home" href="' + B + 'index.html" aria-label="처음 화면" title="처음 화면">' + ICON.home + '</a>' : '') +
       '<a class="sv-brand" href="' + B + 'index.html"><small>단국대학교</small><b>교육혁신원</b></a>' +
-      (login || screen ? '' : '<nav class="sv-links"><a href="' + B + 'tree.html"' + (page === 'tree' ? ' class="on"' : '') + '>한마디 트리</a>' +
-        '<a href="' + B + 'index.html#games">미니게임</a></nav>') +
+      (login || screen ? '' : '<nav class="sv-links">' +
+        '<a href="' + B + 'games.html"' + (page === 'games' ? ' class="on"' : '') + '>미니게임</a>' +
+        '<a href="' + B + 'tree.html"' + (page === 'tree' ? ' class="on"' : '') + '>한마디 트리</a></nav>') +
       (screen ? '<span class="sv-hint" id="yt-snd-hint" hidden>화면을 한 번 클릭하면 종소리가 켜져요</span>' : '') +
       '<button class="sv-round" id="yt-snd" type="button" aria-label="효과음 끄기">' + ICON.on + '</button>' +
       (login || screen ? '' : '<button class="sv-round" id="yt-out" type="button" aria-label="로그아웃" title="로그아웃">' + ICON.out + '</button>') +
       '</header>';
   }
 
-  /* 행사 이름 (로그인·메인 제목): 작은 '교육혁신원' + 큰 Year “End Game”
+  /* 행사 이름 (로그인·메인 제목): 작은 '교육혁신원' + 큰 2026 Year “End Game”
    * 낮에 열리는 연말모임이라 '밤·Night' 표현은 쓰지 않음 */
   var EVENT_TITLE = '<span class="org">교육혁신원</span> ' + // 띄어쓰기: 화면 읽기 프로그램용
-    '<span class="nm"><i>Year</i> <span class="qt">“</span>End Game<span class="qt">”</span></span>';
+    '<span class="nm"><i>2026 Year</i> <span class="qt">“</span>End Game<span class="qt">”</span></span>';
 
   /* 첫 화면: 하늘 · 제목 · 마을 · 트리 · 눈 언덕
-   * page: 'login'(불 꺼진 트리 + opt.ground 로그인 칸) | 'main' | 'tree' | 'screen'(프로젝터 큰 화면) */
+   * page: 'login'(불 꺼진 트리 + opt.ground 로그인 칸) | 'main'(트리 + opt.ground 메뉴) | 'games'(마을만 + opt.ground)
+   *     | 'tree'(줄기까지 보이는 큰 트리 + 한마디 보기) | 'screen'(프로젝터 큰 화면) */
   function heroHTML(opt) {
     opt = opt || {};
-    var page = opt.page || 'main', login = page === 'login', screen = page === 'screen';
+    var page = opt.page || 'main', login = page === 'login', screen = page === 'screen', games = page === 'games';
+    var full = page === 'tree' || screen; // 줄기와 눈 더미까지 보이는 큰 트리
     var event = login || page === 'main'; // 행사 이름을 제목으로 쓰는 화면
-    var title = page === 'tree' ? '한마디 트리' : '올해의 한마디 트리';
-    var kicker = login ? '' : screen ? 'Light up the tree together' : 'Welcome, <span id="yt-hello"></span>';
-    var sub = login ? '단국대학교 · 2026 연말모임' : screen ? '' : '반짝이는 불빛을 누르면 한마디가 보여요';
-    var ground = login ? (opt.ground || '') : screen ?
-      // 큰 화면: 한마디를 눈밭 위에 크게 (두 줄 높이로 고정 → 글이 바뀌어도 트리가 흔들리지 않음)
-      '<div class="sv-quote sv-quote--big" id="yt-quote" aria-live="polite"><small>QR을 찍고 한마디를 걸어주세요</small><q>첫 번째 한마디를 기다리고 있어요</q><span>— 운영팀</span></div>' :
+    var title = games ? '미니게임' : page === 'tree' ? '한마디 트리' : '올해의 한마디 트리';
+    var kicker = login ? '' : screen ? 'Light up the tree together' : games ? '<span id="g-eyebrow">Mini Games</span>' :
+      page === 'tree' ? 'Message Tree' : 'Welcome, <span id="yt-hello"></span>';
+    var sub = login ? '단국대학교 · 2026 연말모임' : screen ? '' :
+      games ? '사회자 진행에 맞춰 선물상자가 하나씩 열려요. 게임마다 1위를 가려요.' :
+      page === 'tree' ? '반짝이는 불빛을 누르면 한마디가 보여요' : '미니게임을 즐기고, 마지막엔 트리에 한마디를 걸어요';
+    var ground = page === 'tree' ?
       '<div class="sv-qbox">' +
       '<button class="sv-round sm" id="yt-prev" type="button" aria-label="이전 한마디">' + ICON.prev + '</button>' +
       '<div class="sv-quote" id="yt-quote" aria-live="polite"><small>반짝이는 장식을 눌러보세요</small><q>올해도 다들 정말 고생 많으셨어요!</q><span>— 운영팀</span></div>' +
       '<button class="sv-round sm" id="yt-next" type="button" aria-label="다음 한마디">' + ICON.next + '</button>' +
       '</div><p class="sv-qpos" id="yt-qpos"></p>' +
-      (page === 'main' ? '<div id="yt-live"></div>' : '') +
-      '<div class="sv-ctas"><a class="sv-pill dark" href="#write">한마디 걸기</a>' +
-      (page === 'main' ? '<a class="sv-pill light" href="#games">선물 열기</a>' : '<a class="sv-pill light" href="#messages">모든 한마디</a>') +
-      '</div>';
-    return '<section class="sv-hero' + (login ? ' sv-hero--login' : '') + (screen ? ' sv-hero--screen' : '') + '">' +
+      '<div class="sv-ctas"><a class="sv-pill dark" href="#write">한마디 걸기</a><a class="sv-pill light" href="#messages">모든 한마디</a></div>' :
+      screen ?
+      // 큰 화면: 한마디를 눈밭 위에 크게 (두 줄 높이로 고정 → 글이 바뀌어도 트리가 흔들리지 않음)
+      '<div class="sv-quote sv-quote--big" id="yt-quote" aria-live="polite"><small>QR을 찍고 한마디를 걸어주세요</small><q>첫 번째 한마디를 기다리고 있어요</q><span>— 운영팀</span></div>' :
+      (opt.ground || '');
+    var tree = games ? '' : '<div class="yt-tree sv-tree' + (full ? ' sv-tree--full' : '') + '"' + (login ? '' : ' id="yt-tree"') + '>' +
+      (full ? FULL_PINE_SVG : PINE_SVG) + '</div>';
+    return '<section class="sv-hero sv-hero--' + page + '">' +
       '<div class="sv-stars" aria-hidden="true"></div>' +
       topHTML(page) +
       '<div class="sv-head">' +
@@ -248,8 +297,7 @@
         '<h1 class="sv-title"><span class="the">2026</span>' + title + '</h1>') +
       (sub ? '<p class="sv-sub">' + sub + '</p>' : '') +
       '</div>' +
-      '<div class="sv-stage"><div class="sv-aura" aria-hidden="true"></div>' + LAND_SVG + SIDE_SVG +
-      '<div class="yt-tree sv-tree"' + (login ? '' : ' id="yt-tree"') + '>' + PINE_SVG + '</div></div>' +
+      '<div class="sv-stage"><div class="sv-aura" aria-hidden="true"></div>' + LAND_SVG + SIDE_SVG + tree + '</div>' +
       '<div class="sv-ground">' + DUNES_SVG + ground + '</div>' +
       // 큰 화면: 오른쪽에 QR 카드 (휴대폰으로 찍으면 한마디 걸기 화면)
       (screen ? '<aside class="sv-qrcard"><div class="ye-qr" id="qr"></div><b>QR 찍고 한마디 걸기</b><p id="yt-big-count"></p></aside>' : '') +
@@ -277,7 +325,6 @@
       '<p class="ye-err" id="yt-err"></p>' +
       '<p class="yt-note" id="yt-count">불러오는 중…</p>' +
       '</form>' +
-      (opt.page === 'main' ? '<a class="sv-more" href="' + B + 'tree.html#messages">모든 한마디 보기 →</a>' : '') +
       '</div></section>';
   }
 
@@ -324,7 +371,7 @@
     } catch (e) { return; }
     var el = document.createElement('div'), t0 = Date.now(), done = false;
     el.className = 'sv-intro';
-    el.innerHTML = INTRO_SVG + '<p>Year “End Game” · 2026</p>';
+    el.innerHTML = INTRO_SVG + '<p>2026 Year “End Game”</p>';
     document.body.appendChild(el);
     function out() {
       if (done) return;
@@ -338,7 +385,7 @@
     });
     var fonts = cssReady.then(function () {
       if (!document.fonts || !document.fonts.load) return;
-      return Promise.all([document.fonts.load('500 40px "Noto Serif KR"', '교육혁신원 올해의 한마디 트리'),
+      return Promise.all([document.fonts.load('500 40px "Noto Serif KR"', '교육혁신원 올해의 한마디 트리 미니게임'),
         document.fonts.load('500 40px "Playfair Display"', 'End Game“”'), document.fonts.load('italic 400 20px "Playfair Display"', 'Year 2026')]);
     });
     Promise.race([fonts, new Promise(function (res) { setTimeout(res, 1800); })])
@@ -353,6 +400,7 @@
     var form = document.getElementById('yt-form');
     var posEl = document.getElementById('yt-qpos');
     var listEl = opt.listEl || null;
+    var VH = tree.classList.contains('sv-tree--full') ? FULL_VH : 500; // 트리 그림의 세로 크기 (불빛 위치 계산용)
     var st = { items: [], total: 0, seen: null, color: 'gold', full: false, queue: [], spotT: null, qid: null };
 
     function indexOfId(id) {
@@ -422,8 +470,8 @@
           if (!first && !seen[it.id]) fresh.push(it);
         }
         b.classList.toggle('mine', !!it.mine);
-        b.style.left = slot.x + '%';
-        b.style.top = slot.y + '%';
+        b.style.left = r1(slot.x / 460 * 100) + '%';
+        b.style.top = r1(slot.y / VH * 100) + '%';
       });
       Array.prototype.forEach.call(tree.querySelectorAll('.yt-light'), function (b) { if (!keep[b.dataset.id]) b.remove(); });
       st.items.forEach(function (it) { seen[it.id] = 1; });
@@ -489,6 +537,8 @@
           var mine = r.items.filter(function (x) { return x.mine; }).pop();
           if (mine) { YE.sfx.play('chime', mine.id); showQuote(mine, '방금 건 나의 한마디'); }
           toast('트리에 불이 하나 켜졌어요 ✨');
+          // 트리가 화면 위로 지나가 있으면 트리로 올라가서 방금 켜진 불빛을 보여 줌
+          if (tree.getBoundingClientRect().bottom < 120) window.scrollTo({ top: 0, behavior: 'smooth' });
         }, function (e3) { err.textContent = e3.message; })
           .then(function () { btn.disabled = st.full; btn.textContent = '트리에 걸기'; });
       };
@@ -506,6 +556,19 @@
     return { reload: poller.now, stop: function () { poller.stop(); clearInterval(st.spotT); } };
   }
 
+  /* 메인 트리 장식: 한마디와 상관없이 늘 켜진 불빛 (처음 열 때 하나씩 켜짐 · 누를 수 없음)
+   * 한마디는 '한마디 트리' 화면에서 걸고 봄 → 메인은 서버에 한마디를 묻지 않음 */
+  function decorate() {
+    var tree = document.getElementById('yt-tree');
+    if (!tree) return;
+    var keys = Object.keys(COLORS), html = '';
+    DECO_SLOTS.forEach(function (s, i) {
+      html += '<i class="yt-light deco intro" aria-hidden="true" style="left:' + r1(s.x / 460 * 100) + '%;top:' + r1(s.y / 500 * 100) +
+        '%;--c:' + COLORS[keys[i % keys.length]] + ';--i:' + i + '"></i>';
+    });
+    tree.insertAdjacentHTML('beforeend', html);
+  }
+
   function toast(text) {
     var t = document.createElement('div');
     t.className = 'yt-toast'; t.textContent = text;
@@ -516,7 +579,8 @@
   window.YETree = {
     heroHTML: heroHTML, writeHTML: writeHTML, footHTML: footHTML, topHTML: topHTML,
     navHTML: function (active) { return topHTML(active === 'tree' ? 'tree' : 'main'); }, // 예전 이름
-    bindNav: bindNav, bindSound: bindSound, intro: intro, mount: mount,
-    TREE_SVG: TREE_SVG, PINE_SVG: PINE_SVG, LOGO_SVG: LOGO_SVG, ICON: ICON
+    bindNav: bindNav, bindSound: bindSound, intro: intro, mount: mount, decorate: decorate,
+    TREE_SVG: TREE_SVG, PINE_SVG: PINE_SVG, FULL_PINE_SVG: FULL_PINE_SVG, LOGO_SVG: LOGO_SVG, ICON: ICON,
+    GIFT_SVG: GIFT_SVG, WRAPS: WRAPS, MINI_TREE_SVG: MINI_TREE_SVG
   };
 })();

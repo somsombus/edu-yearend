@@ -4,26 +4,33 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0F1A33">
-<title>교육혁신원 Year “End Game” · 2026</title>
-<script src="common/ye.js?v=2"></script>
-<script src="common/tree.js?v=2"></script>
+<title>교육혁신원 2026 Year “End Game”</title>
+<script src="common/ye.js?v=3"></script>
+<script src="common/tree.js?v=3"></script>
 <!-- '눈 내리는 마을' 테마: 제목용 세리프 글꼴(쓰는 글자만 받아옴 · 화면 표시를 막지 않음) + 스타일 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
   href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="common/village.css?v=2">
+<link rel="stylesheet" href="common/village.css?v=3">
 </head>
 <body class="sv">
 <main id="app"></main>
 <script>
 (function () {
   var app = document.getElementById('app');
-  var esc = YE.esc, timer = null, treeW = null, lastPhase = {}, lastHTML = {}, gifts = null, focused = false;
+  var esc = YE.esc, timer = null, lastHTML = {}, liveId = null;
 
   function safeNext() {
     var n = YE.param('next');
     return n && n.indexOf(YE.BASE) === 0 ? n : '';
+  }
+
+  // 예전 주소 호환: 메뉴를 화면별로 나누기 전의 index.html#games · #write
+  var oldHash = location.hash.slice(1);
+  if (YE.auth.token && (oldHash === 'games' || oldHash === 'write')) {
+    location.replace(oldHash === 'games' ? 'games.html' : 'tree.html#write');
+    return;
   }
 
   YETree.intro(); // 첫 방문 인사 (세션당 한 번)
@@ -31,7 +38,6 @@
   /* ---------- 로그인: 불 꺼진 트리가 있는 눈 내리는 마을 ---------- */
   function renderLogin() {
     if (timer) { timer.stop(); timer = null; }
-    if (treeW) { treeW.stop(); treeW = null; }
     window.scrollTo(0, 0);
     app.innerHTML = YETree.heroHTML({ page: 'login', ground:
       '<form id="f" class="sv-login-form" method="post">' + // 혹시 스크립트가 멈춰도 비밀번호가 주소창에 붙지 않게
@@ -59,149 +65,57 @@
     YETree.bindSound();
   }
 
-  /* ---------- 메인: 불 켜지는 트리 + 한마디 걸기 + 선물상자(게임 목록) ---------- */
+  /* ---------- 메인: 위쪽은 불빛 트리, 아래 눈밭에는 메뉴 (1부 미니게임 → 2부 한마디 트리) ---------- */
   function renderMain() {
-    var I = YETree.ICON;
-    app.innerHTML = YETree.heroHTML({ page: 'main' }) + YETree.writeHTML({ page: 'main' }) +
-      '<section class="sv-sec" id="games"><div class="sv-wrap sv-center">' +
-      '<p class="sv-kicker dark" id="g-eyebrow">Mini Games</p>' +
-      '<h2 class="sv-h2">트리 아래 선물상자를<br>열어보세요</h2>' +
-      '<p class="sv-lead">사회자 진행에 맞춰 한 개씩 열려요. 게임마다 1위를 가려요.</p>' +
-      '<div id="adm"></div></div>' +
-      '<div class="sv-gifts" id="list"><p>불러오는 중…</p></div>' +
-      '<div class="sv-gnav"><button class="sv-round sm" id="g-prev" type="button" aria-label="이전 선물">' + I.prev + '</button>' +
-      '<span class="sv-dots" id="g-dots"></span>' +
-      '<button class="sv-round sm" id="g-next" type="button" aria-label="다음 선물">' + I.next + '</button></div>' +
-      '</section>' + YETree.footHTML();
+    var w = YETree.WRAPS[0];
+    app.innerHTML = YETree.heroHTML({ page: 'main', ground:
+      '<div id="yt-live"></div>' + // 게임이 열리면 '지금 참여하기' 바로가기
+      '<nav class="sv-menu" aria-label="메뉴">' +
+      '<a class="sv-mcard" id="m-games" href="games.html" style="--wrap:' + w[0] + ';--ribbon:' + w[1] + '">' + YETree.GIFT_SVG +
+      '<small>Part 1 · Mini Games</small><b>미니게임</b><em id="m-games-st">선물상자를 열고<br>게임에 참여해요</em><span class="go">들어가기</span></a>' +
+      '<a class="sv-mcard" href="tree.html">' + YETree.MINI_TREE_SVG +
+      '<small>Part 2 · Message Tree</small><b>한마디 트리</b><em>마지막엔 트리에<br>올해의 한마디를 걸어요</em><span class="go">들어가기</span></a>' +
+      '</nav>' +
+      '<div id="adm"></div>' }) + YETree.footHTML();
     YETree.bindNav(renderLogin);
-    treeW = YETree.mount({ intro: true }); // 불빛이 하나씩 켜짐
-    lastPhase = {}; lastHTML = {}; focused = false;
-    bindGifts();
+    YETree.decorate(); // 트리 장식 불빛이 하나씩 켜짐
+    lastHTML = {}; liveId = undefined; // undefined = 아직 한 번도 확인 안 함
     if (timer) timer.stop();
-    timer = YE.every(refresh, 8000); // 게임 목록: 8초마다 (응답 후 예약 · 화면 꺼지면 쉼)
-    var h = location.hash.slice(1);
-    if (h === 'games' || h === 'write') setTimeout(function () { document.getElementById(h).scrollIntoView(); }, 60);
+    timer = YE.every(refresh, 8000); // 게임 상태: 8초마다 (응답 후 예약 · 화면 꺼지면 쉼)
   }
 
   function refresh() {
-    return YE.api('listGames').then(draw, function (e) {
+    return YE.api('listGames').then(draw, function () {
       if (!YE.auth.token) return renderLogin();
-      document.getElementById('list').innerHTML = '<p class="ye-err">' + esc(e.message) + '</p>';
-      lastHTML.list = '';
     });
   }
 
-  /* 내용이 바뀐 곳만 다시 그림 (누르려던 버튼이 사라지거나 애니메이션이 처음부터 다시 도는 일 방지) */
+  /* 내용이 바뀐 곳만 다시 그림 */
   function put(id, html) {
     if (lastHTML[id] === html) return;
     lastHTML[id] = html;
-    document.getElementById(id).innerHTML = html;
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = html;
   }
-
-  /* ---------- 선물상자 넘기기 (휴대폰: 옆으로 밀기 · ‹ › · 점) ---------- */
-  function bindGifts() {
-    var raf = 0;
-    gifts = { list: document.getElementById('list'), dots: document.getElementById('g-dots'),
-      prev: document.getElementById('g-prev'), next: document.getElementById('g-next') };
-    gifts.prev.onclick = function () { focusGift(curGift() - 1, true); };
-    gifts.next.onclick = function () { focusGift(curGift() + 1, true); };
-    gifts.list.addEventListener('scroll', function () {
-      if (!raf) raf = requestAnimationFrame(function () { raf = 0; markGift(); });
-    }, { passive: true });
-  }
-  function cards() { return gifts.list.querySelectorAll('.sv-gift'); }
-  function curGift() {
-    var c = cards(), l = gifts.list, mid = l.scrollLeft + l.clientWidth / 2, best = 0, bd = Infinity;
-    for (var i = 0; i < c.length; i++) {
-      var d = Math.abs(c[i].offsetLeft + c[i].offsetWidth / 2 - mid);
-      if (d < bd) { bd = d; best = i; }
-    }
-    return best;
-  }
-  function focusGift(i, smooth) {
-    var c = cards(), l = gifts.list;
-    if (!c.length || l.scrollWidth <= l.clientWidth + 2) return; // 넓은 화면은 한눈에 보여서 넘길 필요 없음
-    i = Math.max(0, Math.min(c.length - 1, i));
-    l.scrollTo({ left: c[i].offsetLeft - (l.clientWidth - c[i].offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
-  }
-  function markGift() {
-    var n = cards().length, i = curGift(), d = gifts.dots.children;
-    for (var k = 0; k < d.length; k++) d[k].classList.toggle('on', k === i);
-    gifts.prev.disabled = i <= 0;
-    gifts.next.disabled = i >= n - 1;
-  }
-
-  /* 선물상자 그림: 포장지·리본 색은 게임 순서대로, 열린 게임은 뚜껑이 들리고 반짝임 */
-  var WRAPS = [['#C8323C', '#F2C46D'], ['#2F6B57', '#F3E9D2'], ['#33507F', '#F2C46D'], ['#D49A3A', '#B8323A'], ['#76507E', '#F3E9D2'], ['#2D7480', '#F7D58B']];
-  var GIFT_SVG = '<svg class="sv-box" viewBox="0 0 140 120" aria-hidden="true">' +
-    '<ellipse cx="70" cy="110" rx="48" ry="6" fill="#2F435E" opacity=".16"/>' +
-    '<rect class="w" x="30" y="58" width="80" height="50" rx="3"/><rect x="70" y="58" width="40" height="50" fill="#0B1530" opacity=".1"/>' +
-    '<rect class="rb" x="64" y="58" width="12" height="50"/>' +
-    '<g class="lid"><rect class="w" x="25" y="45" width="90" height="16" rx="3"/><rect x="70" y="45" width="45" height="16" fill="#0B1530" opacity=".12"/>' +
-    '<rect class="rb" x="64" y="45" width="12" height="16"/>' +
-    '<path d="M27 47q14-5 28-1t30-1 28 2v3q-14-2-28-1t-30 1-28-1z" fill="#fff" opacity=".92"/>' +
-    '<path class="rb" d="M70 45C58 28 40 30 48 42c4 5 14 4 22 3z"/><path class="rb" d="M70 45C82 28 100 30 92 42c-4 5-14 4-22 3z"/>' +
-    '<circle class="rb" cx="70" cy="44" r="5"/><circle cx="70" cy="44" r="5" fill="#0B1530" opacity=".12"/></g>' +
-    '<g class="spark" fill="#F6CF6E"><path d="M22 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M118 22l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/>' +
-    '<path d="M112 54l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/></g></svg>';
-
-  var BADGE = { idle: '곧 열림', open: '입장 중', countdown: '진행 중', playing: '진행 중', ended: '종료' };
-  function isLive(ph) { return ph === 'open' || ph === 'countdown' || ph === 'playing'; }
 
   function draw(r) {
     put('adm', r.admin
       ? '<p class="sv-adm"><a class="ye-btn sm outline" href="tree.html?screen=1">🖥 트리 큰 화면</a>' +
         '<a class="ye-btn sm outline" href="results.html">🏆 전체 결과 보기</a></p>' : '');
-    document.getElementById('g-eyebrow').textContent = 'Mini Games · ' + r.games.length;
-    if (!r.games.length) {
-      put('list', '<p>등록된 게임이 없어요. (games 시트 확인)</p>');
-      put('g-dots', ''); put('yt-live', '');
-      return;
-    }
-    var opened = -1, liveAt = -1, nextAt = -1, liveLink = '';
-    put('list', r.games.map(function (g, i) {
-      var ph = g.phase, live = isLive(ph), wasIdle = lastPhase[g.id] === 'idle';
-      if (live && wasIdle && opened < 0) opened = i;
-      if (live && liveAt < 0) liveAt = i;
-      if (ph === 'idle' && nextAt < 0) nextAt = i;
-      lastPhase[g.id] = ph;
-      if (!liveLink && !g.isCreator && (ph === 'open' || ph === 'countdown')) {
-        liveLink = '<a class="sv-live" href="' + YE.gameUrl(g.id) + '">🎁 <b>' + (g.practice ? '연습 · ' : '') + esc(g.title) + '</b><i>지금 참여하기</i></a>';
-      }
-      var acts = '';
-      if (!g.isCreator) {
-        if (ph === 'open' || ph === 'countdown') acts += '<a class="ye-btn primary" href="' + YE.gameUrl(g.id) + '">지금 참여하기</a>';
-        else if (ph === 'playing') acts += '<button class="ye-btn" disabled>게임이 진행 중이에요</button>';
-        else if (ph === 'ended') acts += '<a class="ye-btn" href="' + YE.gameUrl(g.id) + '">결과 보기</a>';
-        else acts += '<a class="ye-btn" href="' + YE.gameUrl(g.id) + '?practice=1">미리 보기</a>';
-      }
-      if (g.canHost) {
-        acts += ph === 'idle'
-          ? '<a class="ye-btn primary" href="host.html?game=' + encodeURIComponent(g.id) + '&open=1">접속 시작</a>' +
-            '<a class="ye-btn outline" href="host.html?game=' + encodeURIComponent(g.id) + '&open=practice">🧪 연습 판</a>'
-          : '<a class="ye-btn outline" href="host.html?game=' + encodeURIComponent(g.id) + '">진행 화면</a>';
-      }
-      if (g.isCreator && !g.canHost) acts += '<button class="ye-btn" disabled>내가 만든 게임</button>';
-      var w = WRAPS[i % WRAPS.length];
-      return '<article class="sv-gift ' + (live ? 'live' : ph) + (live && wasIdle ? ' opening' : '') + '" style="--wrap:' + w[0] + ';--ribbon:' + w[1] + '">' +
-        '<div class="sv-gift-art">' + GIFT_SVG +
-        '<span class="sv-badge ' + ph + '">' + (g.practice && ph !== 'idle' ? '연습 ' : '') + (BADGE[ph] || ph) + '</span></div>' +
-        '<div class="sv-gift-body">' +
-        '<span class="sv-gift-no">Game ' + (i < 9 ? '0' : '') + (i + 1) + '</span>' +
-        '<h3>' + esc(g.title) + '</h3>' +
-        '<p>' + esc(g.desc || '') + '</p>' +
-        '<div class="by">제작 ' + esc(g.creator) + '</div>' +
-        '<div class="acts">' + acts + '</div>' +
-        '</div></article>';
-    }).join(''));
-    put('g-dots', r.games.map(function (g) { return isLive(g.phase) ? '<i class="live"></i>' : '<i></i>'; }).join(''));
-    put('yt-live', liveLink); // 첫 화면에 '지금 열린 선물' 바로가기
-    // 처음엔 진행 중인(없으면 다음 차례) 선물을 가운데로 · 새로 열리면 그 선물로
-    if (opened >= 0) focusGift(opened, true);
-    else if (!focused) focusGift(liveAt >= 0 ? liveAt : nextAt >= 0 ? nextAt : 0, false);
-    focused = true;
-    markGift();
-    if (opened >= 0) YE.sfx.play('open'); // 선물상자가 열릴 때 (화면을 한 번 터치한 뒤부터 소리 남)
+    var live = null, playing = null;
+    r.games.forEach(function (g) {
+      if (!live && !g.isCreator && (g.phase === 'open' || g.phase === 'countdown')) live = g;
+      if (!playing && (g.phase === 'open' || g.phase === 'countdown' || g.phase === 'playing')) playing = g;
+    });
+    put('yt-live', live ? '<a class="sv-live" href="' + YE.gameUrl(live.id) + '">🎁 <b>' + (live.practice ? '연습 · ' : '') +
+      esc(live.title) + '</b><i>지금 참여하기</i></a>' : '');
+    put('m-games-st', playing ? '지금 진행 중<br>' + esc(playing.title) :
+      r.games.length ? '선물상자 ' + r.games.length + '개가<br>기다리고 있어요' : '선물상자를 열고<br>게임에 참여해요');
+    var card = document.getElementById('m-games');
+    if (card) card.classList.toggle('live', !!playing);
+    // 보고 있는 동안 게임이 새로 열리면 반짝 소리 (화면을 한 번 터치한 뒤부터 소리 남)
+    if (liveId !== undefined && live && live.id !== liveId) YE.sfx.play('open');
+    liveId = live ? live.id : null;
   }
 
   if (YE.auth.token) {
