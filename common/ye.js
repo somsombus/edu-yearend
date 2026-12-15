@@ -31,7 +31,9 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
     addLink('preconnect', 'https://script.googleusercontent.com', true);
     addLink('preconnect', 'https://cdn.jsdelivr.net', true);
     addLink('stylesheet', 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css', true);
-    addLink('stylesheet', BASE + 'common/ye.css').setAttribute('data-ye', '1');
+    // 페이지가 ye.js?v=N 으로 불렀으면 ye.css도 같은 버전으로 (예전 파일이 브라우저에 남아 섞이지 않게)
+    var VER = (SCRIPT.src.match(/\?[^#]*/) || [''])[0];
+    addLink('stylesheet', BASE + 'common/ye.css' + VER).setAttribute('data-ye', '1');
   }
 
   /* ---------------- 저장소 · 로그인 상태 ---------------- */

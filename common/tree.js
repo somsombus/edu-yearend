@@ -286,7 +286,7 @@
   /* 효과음 켜기/끄기 버튼 (게임 화면의 🔊 버튼과 같은 설정) */
   function bindSound() {
     var b = document.getElementById('yt-snd');
-    if (!b) return;
+    if (!b || !YE.sfx) return; // (예전 ye.js가 브라우저에 남아 있어도 멈추지 않게)
     function draw() {
       var m = YE.sfx.muted;
       b.innerHTML = m ? ICON.off : ICON.on;
