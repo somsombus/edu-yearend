@@ -17,7 +17,7 @@
   if (!YE.auth.token) return YE.goLogin();
   var esc = YE.esc;
   function load() {
-    YE.api('summary').then(function (r) {
+    return YE.api('summary').then(function (r) {
       document.getElementById('list').innerHTML = r.games.map(function (g, i) {
         var t = g.top3;
         return '<div class="ye-gcard"><div class="no">' + (i + 1) + '</div>' +
@@ -27,7 +27,7 @@
       }).join('');
     }, function (e) { document.getElementById('list').innerHTML = '<p class="ye-err">' + esc(e.message) + '</p>'; });
   }
-  load(); setInterval(load, 5000);
+  YE.every(load, 10000); // 10초마다 (화면이 꺼져 있으면 쉼)
 })();
 </script>
 </body>

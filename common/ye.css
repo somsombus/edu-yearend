@@ -1,94 +1,212 @@
-/* 교육혁신원 연말 미니게임 · 공통 스타일 */
+/* 교육혁신원 2026 송년의 밤 · 공통 스타일
+ * - 색·구성: 메인 화면 시안 '디지털 겨울밤' (네이비 + 골드 + 아이스 블루)
+ * - 원칙·글꼴: design.md — 평평한 면(그림자 없음), 컨트롤 8px·미디어 12px 모서리, 알약 모양 없음,
+ *   가변 글꼴의 굵기 단계(350/400/500/700)로 위계, 제목은 촘촘(1.1)·본문은 여유(1.5), 자간 0
+ */
+/* 글꼴(Pretendard Variable)은 ye.js가 따로 불러옵니다. (@import로 부르면 이 스타일 적용까지 늦어져서) */
+
 :root {
-  --bg: #0f1a33; --card: #1a2747; --card2: #22325a; --line: #2f416d;
-  --text: #f5f7fc; --muted: #9eabc9; --accent: #ffc23d; --accent2: #ff8a3d;
-  --good: #3ddc97; --bad: #ff6b6b; --bar-h: 58px;
+  /* 면 */
+  --bg: #0B1530; --navy: #0E1B3D; --card: #121F42; --card2: #1E2E55; --line: #24365F; --line2: #2E4274;
+  /* 글자 단계 (위에서 아래로 한 단계씩 차분해짐) */
+  --text: #EEF1FA; --body: #C7CFE4; --muted: #A9B4D0; --meta: #7F8BAD;
+  /* 동작 색은 골드 하나, 불빛·라벨용 아이스 블루 */
+  --accent: #F2C46D; --accent-ink: #0B1530; --ice: #7FD6E8; --ice-bg: #16304A;
+  --good: #6EE7B7; --bad: #FF8A80;
+  --r-ctl: 8px; --r-media: 12px; --r-chip: 4px;
+  --bar-h: 58px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-  -webkit-tap-highlight-color: transparent; }
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-weight: 400; letter-spacing: 0; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
-h1, h2 { margin: 0 0 .4em; line-height: 1.3; }
-.ye-muted { color: var(--muted); font-size: .92em; }
+h1, h2, h3 { margin: 0 0 .4em; line-height: 1.1; color: var(--text); }
+h1 { font-weight: 700; }
+h2 { font-weight: 500; }
+p { line-height: 1.5; }
+.ye-muted { color: var(--meta); font-size: .92em; }
 .ye-center { text-align: center; }
 .ye-err { color: var(--bad); min-height: 1.2em; }
-.ye-ok { color: var(--good); font-weight: 700; font-size: 1.1em; }
+.ye-ok { color: var(--good); font-weight: 500; font-size: 1.1em; }
+.ye-eyebrow { display: block; color: var(--ice); font-size: 13px; font-weight: 500; margin-bottom: 10px; }
 
-.ye-btn { display: inline-block; border: 1px solid var(--line); background: var(--card2); color: var(--text);
-  font: inherit; font-weight: 700; padding: .8em 1.3em; border-radius: 12px; cursor: pointer; text-decoration: none;
-  text-align: center; margin: .3em; touch-action: manipulation; }
-.ye-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #2a1600; border: 0; }
-.ye-btn.big { font-size: 1.5em; padding: .8em 2em; border-radius: 16px; }
-.ye-btn.sm { padding: .5em .9em; font-size: .9em; }
+/* 버튼: 평평하게, 8px 모서리, 높이 44px 이상 */
+.ye-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+  border: 0; background: var(--card2); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; line-height: 1.1;
+  padding: 12px 16px; border-radius: var(--r-ctl); cursor: pointer; text-decoration: none; text-align: center; margin: .3em;
+  touch-action: manipulation; }
+.ye-btn.primary { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.ye-btn.outline { background: transparent; color: var(--text); border: 1px solid var(--line2); }
+.ye-btn.big { font-size: 1.4em; padding: 18px 32px; min-height: 64px; }
+.ye-btn.sm { font-size: 14px; padding: 8px 12px; min-height: 36px; }
 .ye-btn:disabled { opacity: .45; cursor: default; }
 
 /* ---------------- 게임 화면 ---------------- */
 body.ye-game { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ye-bar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar-h); z-index: 50; display: flex; align-items: center;
-  gap: 10px; padding: 0 14px; background: #0b1430; border-bottom: 1px solid var(--line); }
-.ye-title { flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ye-time { font-size: 1.7em; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: center; }
-.ye-time::after { content: '초'; font-size: .5em; margin-left: 2px; color: var(--muted); }
+  gap: 10px; padding: 0 12px 0 14px; background: var(--navy); border-bottom: 1px solid var(--line); }
+.ye-title { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ye-time { font-size: 1.7em; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: center; }
+.ye-time::after { content: '초'; font-size: .5em; font-weight: 400; margin-left: 2px; color: var(--meta); }
 .ye-time.hurry { color: var(--bad); animation: ye-pulse .5s infinite alternate; }
-.ye-score { font-size: 1.2em; font-weight: 800; color: var(--accent); min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; }
+.ye-score { font-size: 1.2em; font-weight: 700; color: var(--accent); min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; }
+.ye-snd { flex: none; width: 36px; height: 36px; border: 1px solid var(--line2); border-radius: var(--r-ctl); background: transparent;
+  color: var(--text); font-size: 17px; padding: 0; cursor: pointer; touch-action: manipulation; }
 .ye-progress { position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: transparent; }
-.ye-progress i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .1s linear; }
+.ye-progress i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; transition: transform .1s linear; }
 #game-area { position: fixed; top: calc(var(--bar-h) + 4px); left: 0; right: 0; bottom: 0; overflow: hidden; }
 
 .ye-overlay { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
-  padding: 20px; background: rgba(10, 18, 40, .93); overflow-y: auto; }
+  padding: 20px; background: rgba(11, 21, 48, .95); overflow-y: auto; }
 .ye-overlay.on { display: flex; }
 .ye-box { width: 100%; max-width: 440px; text-align: center; margin: auto; }
-.ye-box p { line-height: 1.6; }
-.ye-howto { background: var(--card); border-radius: 12px; padding: .8em 1em; }
-.ye-big { font-size: 2.4em; font-weight: 800; color: var(--accent); margin: .2em 0; }
-.ye-count { font-size: 7em; font-weight: 900; color: var(--accent); line-height: 1.1; animation: ye-pop .4s ease-out; }
+.ye-box h2 { font-size: 26px; }
+.ye-howto { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-media); padding: 14px 16px; color: var(--body); }
+.ye-big { font-size: 2.4em; font-weight: 700; color: var(--accent); margin: .2em 0; line-height: 1.1; }
+.ye-count { font-size: 7em; font-weight: 700; color: var(--accent); line-height: 1.1; animation: ye-pop .4s ease-out; }
 .ye-count.ready { font-size: 3.5em; }
 .ye-count.end { font-size: 3.5em; color: var(--text); }
-.ye-mine { font-size: 1.15em; background: var(--card); border-radius: 12px; padding: .7em; }
-.ye-mine b { color: var(--accent); }
-.ye-spin { width: 34px; height: 34px; margin: 14px auto; border-radius: 50%; border: 4px solid var(--line);
+.ye-mine { font-size: 1.1em; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-media); padding: 12px; }
+.ye-mine b { color: var(--accent); font-weight: 700; }
+.ye-spin { width: 32px; height: 32px; margin: 14px auto; border-radius: 50%; border: 3px solid var(--line2);
   border-top-color: var(--accent); animation: ye-rot 0.9s linear infinite; }
+.ye-sound-hint { color: var(--ice); font-size: 14px; }
 
-/* 랭킹 표 */
-.ye-rank { list-style: none; padding: 0; margin: .6em 0; text-align: left; }
-.ye-rank li { display: flex; align-items: center; gap: 10px; padding: .55em .9em; margin: 4px 0; background: var(--card);
-  border-radius: 10px; }
-.ye-rank li.first { background: linear-gradient(135deg, rgba(255,194,61,.28), rgba(255,138,61,.18)); border: 1px solid var(--accent); }
-.ye-rank li.me { outline: 2px solid var(--good); }
-.ye-rank li.gap { background: none; justify-content: center; color: var(--muted); padding: 0; }
-.ye-rank .no { width: 2em; text-align: center; font-weight: 800; }
-.ye-rank .nm { flex: 1; font-weight: 700; }
-.ye-rank .sc { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+/* 랭킹 표: 테두리 대신 가는 선으로 구분 */
+.ye-rank { list-style: none; padding: 0; margin: .6em 0; text-align: left; border-top: 1px solid var(--line); }
+.ye-rank li { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.ye-rank li.first { background: rgba(242, 196, 109, .12); }
+.ye-rank li.first .nm { color: var(--accent); }
+.ye-rank li.me { box-shadow: inset 3px 0 0 var(--ice); }
+.ye-rank li.gap { justify-content: center; color: var(--meta); padding: 2px; }
+.ye-rank .no { width: 2em; text-align: center; font-weight: 700; }
+.ye-rank .nm { flex: 1; font-weight: 500; }
+.ye-rank .sc { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
 
-/* ---------------- 일반 페이지 (목록 · 진행 화면) ---------------- */
-.ye-page { padding: 0 16px 40px; }
-.ye-wrap { max-width: 760px; margin: 0 auto; }
+/* ---------------- 일반 페이지 ---------------- */
+.ye-page { padding: 0 20px 48px; }
+.ye-wrap { max-width: 1120px; margin: 0 auto; }
 .ye-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 0; flex-wrap: wrap; }
 .ye-head h1 { font-size: 1.3em; margin: 0; }
-.ye-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
-.ye-login { max-width: 380px; margin: 12vh auto 0; text-align: center; }
-.ye-login label { display: block; text-align: left; font-weight: 700; margin: 14px 0 6px; }
-.ye-login input { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 1.1em; padding: .7em .8em; border-radius: 10px;
-  border: 1px solid var(--line); background: #0b1430; color: var(--text); }
+.ye-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-media); padding: 20px; }
+.ye-login { max-width: 380px; margin: 10vh auto 0; text-align: center; }
+.ye-login label { display: block; text-align: left; font-weight: 500; margin: 14px 0 6px; color: var(--body); }
+.ye-input, .ye-login input { display: block; width: 100%; min-height: 48px; font: inherit; font-size: 16px; padding: 0 14px;
+  border-radius: var(--r-ctl); border: 1px solid var(--line2); background: var(--bg); color: var(--text); }
+.ye-input::placeholder { color: var(--meta); }
+.ye-login input { margin-top: 6px; }
 .ye-login .ye-btn { width: 100%; margin: 18px 0 0; }
 
-.ye-games { display: grid; gap: 10px; }
-.ye-gcard { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line);
-  border-radius: 14px; padding: 14px; }
-.ye-gcard .no { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--card2); display: grid; place-items: center; font-weight: 800; }
-.ye-gcard .info { flex: 1; min-width: 0; }
-.ye-gcard .info b { font-size: 1.05em; }
-.ye-gcard .info small { color: var(--muted); margin-left: 6px; }
-.ye-gcard .info p { margin: 4px 0 0; color: var(--muted); font-size: .9em; }
-.ye-gcard .act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.ye-gcard.live { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.ye-badge { font-size: .78em; font-weight: 700; padding: .25em .7em; border-radius: 99px; background: var(--card2); color: var(--muted); white-space: nowrap; }
-.ye-badge.open { background: var(--good); color: #05341f; }
-.ye-badge.playing, .ye-badge.countdown { background: var(--accent); color: #2a1600; }
-.ye-badge.ended { background: #3a4670; color: var(--text); }
+/* 상단 바 (시안의 로고 + 메뉴) */
+.ye-nav { display: flex; align-items: center; gap: 16px; padding: 18px 0; flex-wrap: wrap; }
+.ye-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; }
+.ye-logo small { display: block; color: var(--body); font-size: 12px; }
+.ye-logo b { display: block; font-size: 17px; font-weight: 700; }
+.ye-nav-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ye-nav-links a { color: var(--body); text-decoration: none; font-size: 15px; padding: 8px 10px; border-radius: var(--r-ctl); }
+.ye-nav-links a.on { color: var(--accent); }
+.ye-who { color: var(--meta); font-size: 14px; }
+
+/* 구역: 가는 선으로 나누고 넓게 띄움 */
+.ye-section { border-top: 1px solid var(--line); padding: 48px 0 8px; }
+.ye-section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.ye-section-head h2 { font-size: clamp(26px, 4.4vw, 36px); margin: 0; }
+.ye-section-head p { margin: 0; color: var(--muted); max-width: 300px; font-size: 15px; }
+
+/* ---------------- 게임 목록: 선물상자 ---------------- */
+.ye-games { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.ye-gift { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-media); padding: 22px; min-height: 236px; }
+.ye-gift.live { border-color: var(--accent); background: #17264F; }
+.ye-gift.ended { opacity: .82; }
+.ye-gift-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.ye-gift-ico { width: 44px; height: 44px; overflow: visible; }
+.ye-gift-ico .lid { transition: transform .6s cubic-bezier(.3,1.5,.5,1); transform-origin: 22px 14px; }
+.ye-gift.live .ye-gift-ico .lid, .ye-gift.ended .ye-gift-ico .lid { transform: translateY(-6px) rotate(-12deg); }
+.ye-gift.live .ye-gift-ico .spark { opacity: 1; }
+.ye-gift-ico .spark { opacity: 0; transition: opacity .4s .3s; }
+.ye-gift.opening .ye-gift-ico .lid { animation: ye-lid 1s ease-out; }
+.ye-gift-no { color: var(--muted); font-size: 13px; }
+.ye-gift h3 { font-size: 19px; font-weight: 700; line-height: 1.35; margin: 6px 0 6px; }
+.ye-gift p { color: var(--muted); font-size: 15px; font-weight: 350; margin: 0 0 18px; line-height: 1.5; flex: 1; }
+.ye-gift .by { color: var(--meta); font-size: 13px; margin: -12px 0 16px; }
+.ye-gift .acts { display: flex; flex-direction: column; gap: 6px; }
+.ye-gift .acts .ye-btn { margin: 0; width: 100%; }
+.ye-badge { font-size: 12px; font-weight: 500; padding: 5px 9px; border-radius: var(--r-chip); background: var(--ice-bg); color: var(--ice); white-space: nowrap; }
+.ye-badge.open, .ye-badge.playing, .ye-badge.countdown { background: var(--accent); color: var(--accent-ink); }
+.ye-badge.ended { background: var(--line); color: var(--body); }
+
+/* ---------------- 한마디 트리 (시안) ---------------- */
+.yt-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; padding: 32px 0 56px; }
+.yt-hero h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.15; margin: 18px 0 20px; }
+.yt-lead { color: var(--body); font-size: 17px; line-height: 1.6; margin: 0 0 28px; max-width: 30em; }
+.yt-chip { display: inline-block; color: var(--ice); border: 1px solid var(--line2); border-radius: var(--r-chip);
+  padding: 6px 12px; font-size: 13px; }
+.yt-form { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-media); padding: 20px; max-width: 520px; }
+.yt-form label { display: block; color: var(--accent); font-size: 14px; font-weight: 500; margin-bottom: 12px; }
+.yt-row { display: flex; gap: 8px; }
+.yt-row .ye-input { flex: 1; min-width: 0; }
+.yt-row .ye-btn { margin: 0; flex: none; }
+.yt-nick { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+.yt-nick .ye-input { min-height: 40px; font-size: 14px; flex: 1; }
+.yt-colors { display: flex; gap: 6px; }
+.yt-colors button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; touch-action: manipulation; }
+.yt-colors button.on { border-color: var(--text); }
+.yt-note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+.yt-note b { color: var(--text); }
+.yt-stage { position: relative; }
+.yt-tree { position: relative; width: 100%; max-width: 460px; aspect-ratio: 460 / 500; margin: 0 auto; }
+.yt-tree > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yt-light { position: absolute; width: 30px; height: 30px; transform: translate(-50%, -50%); border: 0; padding: 0; background: none;
+  cursor: pointer; touch-action: manipulation; }
+.yt-light::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--c, #F2C46D);
+  box-shadow: 0 0 10px 2px var(--c, #F2C46D); animation: yt-twinkle 2.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.yt-light.mine::after, .yt-light.on::after { content: ''; position: absolute; inset: 1px; border-radius: 50%; border: 1.5px solid var(--text); }
+.yt-light.new::before { animation: yt-born 1.2s ease-out, yt-twinkle 2.6s ease-in-out 1.2s infinite; }
+.yt-light.spot::before { inset: 4px; box-shadow: 0 0 22px 6px var(--c, #F2C46D); }
+.yt-quote { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-media); padding: 18px 20px; margin: 16px auto 0; max-width: 460px; }
+.yt-quote small { color: var(--ice); font-size: 12px; }
+.yt-quote q { display: block; font-size: 20px; line-height: 1.5; margin: 8px 0 6px; quotes: '“' '”'; overflow-wrap: anywhere; }
+.yt-quote span { color: var(--muted); font-size: 13px; }
+.yt-quote.flip { animation: ye-pop .35s ease-out; }
+.yt-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.yt-list li { display: flex; gap: 12px; align-items: baseline; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+.yt-list li i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.yt-list li div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 350; color: var(--body); }
+.yt-list li small { display: block; color: var(--meta); font-size: 13px; font-weight: 400; }
+.yt-list li.mine small { color: var(--ice); }
+.yt-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 200; background: var(--accent); color: var(--accent-ink);
+  font-weight: 700; padding: 12px 18px; border-radius: var(--r-ctl); white-space: nowrap; animation: ye-pop .25s ease-out; }
+
+/* 큰 화면 (프로젝터) */
+body.yt-screen { overflow: hidden; }
+.yt-big { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 40px; align-items: center; height: 100vh;
+  max-width: 1500px; margin: 0 auto; padding: 24px 0; }
+.yt-big .yt-tree { max-width: none; height: calc(100vh - 150px); width: auto; }
+.yt-big .yt-light { width: 42px; height: 42px; }
+.yt-big .yt-light::before { inset: 10px; }
+.yt-big h1 { text-align: center; font-size: 40px; margin: 0 0 12px; }
+.yt-side { text-align: center; }
+.yt-side .ye-qr { max-width: 260px; margin: 0 auto; }
+.yt-side .yt-quote { text-align: left; min-height: 170px; }
+.yt-side .yt-quote q { font-size: 24px; }
+.yt-back { position: fixed; top: 16px; left: 16px; z-index: 20; }
+.yt-snow { position: fixed; top: -12px; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: .5; pointer-events: none;
+  animation: yt-fall linear infinite; }
+
+@media (max-width: 860px) {
+  .yt-hero { grid-template-columns: 1fr; gap: 24px; padding-top: 8px; }
+  .yt-hero .yt-tree { max-width: 340px; }
+  .yt-big { grid-template-columns: 1fr; height: auto; }
+  .yt-big .yt-tree { height: 64vh; }
+}
+@media (max-width: 480px) {
+  .ye-page { padding: 0 16px 40px; }
+  .ye-nav-links a { padding: 6px 8px; font-size: 14px; }
+  .yt-tree { max-width: 360px; }
+}
 
 /* 진행 화면 (프로젝터) */
 .ye-host { max-width: 1200px; margin: 0 auto; }
@@ -96,17 +214,17 @@ body.ye-game { height: 100%; overflow: hidden; overscroll-behavior: none; touch-
 .ye-host-title h1 { font-size: 2.2em; margin: 0; }
 .ye-host-title p { margin: 6px 0 0; color: var(--muted); }
 .ye-host-grid { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; align-items: start; margin-top: 18px; }
-.ye-qr { background: #fff; border-radius: 18px; padding: 14px; }
+.ye-qr { background: #fff; border-radius: var(--r-media); padding: 14px; }
 .ye-qr svg { display: block; width: 100%; height: auto; }
-.ye-url { word-break: break-all; text-align: center; color: var(--muted); font-size: .9em; margin-top: 8px; }
-.ye-joined-n { font-size: 3em; font-weight: 900; color: var(--accent); }
+.ye-url { word-break: break-all; text-align: center; color: var(--meta); font-size: .9em; margin-top: 8px; }
+.ye-joined-n { font-size: 3em; font-weight: 700; color: var(--accent); }
 .ye-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; }
-.ye-chips span { background: var(--card2); padding: .35em .8em; border-radius: 99px; font-weight: 700; animation: ye-pop .3s ease-out; }
+.ye-chips span { background: var(--card2); padding: 6px 10px; border-radius: var(--r-chip); font-weight: 500; animation: ye-pop .3s ease-out; }
 .ye-host-timer { text-align: center; padding: 30px 0; }
-.ye-host-timer .t { font-size: 12em; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.ye-host-timer .t { font-size: 12em; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
 .ye-host-timer .t.hurry { color: var(--bad); }
 .ye-host-rank { max-width: 720px; margin: 10px auto; font-size: 1.25em; }
-.ye-winner { text-align: center; font-size: 2em; font-weight: 900; margin: 10px 0; }
+.ye-winner { text-align: center; font-size: 2em; font-weight: 700; margin: 10px 0; }
 .ye-winner b { color: var(--accent); }
 .ye-actions { text-align: center; margin-top: 18px; }
 
@@ -115,8 +233,23 @@ body.ye-game { height: 100%; overflow: hidden; overscroll-behavior: none; touch-
   .ye-host-timer .t { font-size: 7em; }
 }
 @keyframes ye-rot { to { transform: rotate(360deg); } }
-@keyframes ye-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes ye-pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes ye-pulse { to { opacity: .55; } }
-.ye-card .ye-btn.big { display: block; width: 100%; margin: .3em 0; }
-.ye-tag { display: inline-block; background: rgba(61,220,151,.15); color: var(--good); border: 1px solid rgba(61,220,151,.5);
-  border-radius: 99px; padding: .35em 1em; font-weight: 700; font-size: .92em; margin: .3em 0; }
+@keyframes ye-lid { 0% { transform: none; } 40% { transform: translateY(-12px) rotate(-18deg); } 100% { transform: translateY(-6px) rotate(-12deg); } }
+@keyframes yt-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes yt-born { 0% { transform: scale(3); opacity: 0; } 60% { transform: scale(.8); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes yt-fall { to { transform: translateY(110vh); } }
+.ye-card .ye-btn.big { display: flex; width: 100%; margin: .3em 0; }
+.ye-tag { display: inline-block; background: rgba(110, 231, 183, .12); color: var(--good); border: 1px solid rgba(110, 231, 183, .4);
+  border-radius: var(--r-chip); padding: 6px 12px; font-weight: 500; font-size: .92em; margin: .3em 0; }
+/* 결과 화면: 다음 게임 안내 */
+.ye-next { margin-top: 14px; padding: 16px; border-radius: var(--r-media); border: 1px solid var(--accent);
+  background: rgba(242, 196, 109, .1); animation: ye-pop .3s ease-out; }
+.ye-next p { margin: .3em 0; }
+.ye-next b { color: var(--accent); }
+.ye-next .ye-btn { display: flex; width: 100%; margin: 10px 0 4px; font-size: 1.1em; }
+/* 움직임 줄이기를 켠 기기: 반짝임·눈 내림을 멈춰 배터리·발열 부담을 줄임 */
+@media (prefers-reduced-motion: reduce) {
+  .yt-light::before, .yt-light.new::before, .ye-time.hurry { animation: none !important; }
+  .yt-snow { display: none; }
+}

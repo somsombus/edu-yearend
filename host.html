@@ -131,7 +131,7 @@
       document.getElementById('cnt').textContent = r.submittedCount < r.joinedCount
         ? '점수 집계 중… (' + r.submittedCount + '/' + r.joinedCount + '명 제출)'
         : '집계 완료 · ' + r.submittedCount + '명 참가';
-      clearTimeout(rankT); rankT = setTimeout(loadRanking, 2500);
+      clearTimeout(rankT); rankT = setTimeout(loadRanking, r.submittedCount < r.joinedCount ? 2500 : 5000); // 다 모이면 천천히
     }).catch(function () { clearTimeout(rankT); rankT = setTimeout(loadRanking, 4000); });
   }
 
