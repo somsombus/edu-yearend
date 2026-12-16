@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>결재 도장 쾅쾅</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  /* ▼ 게임 스타일 — 선택자는 모두 #game-area 로 시작 */
+  #game-area { background: #3b2a1c; }
+
+  #game-area .sg-desk{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+    font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    background:
+      radial-gradient(ellipse 120% 60% at 50% 35%, rgba(255,236,190,.40), transparent 65%),
+      repeating-linear-gradient(92deg, rgba(60,30,10,.07) 0 2px, transparent 2px 19px),
+      repeating-linear-gradient(88deg, rgba(255,255,255,.04) 0 1px, transparent 1px 37px),
+      linear-gradient(#b0814f, #7a5230);}
+  #game-area .sg-night{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.2s;
+    background:radial-gradient(ellipse 75% 50% at 50% 42%, transparent 35%, rgba(10,12,40,.7) 100%);}
+  #game-area .sg-night.on{opacity:1;}
+
+  /* 상단 */
+  #game-area .sg-hud{position:absolute;left:0;right:0;top:0;height:36px;padding:8px 10px;display:flex;align-items:center;gap:8px;z-index:20;
+    pointer-events:none;background:linear-gradient(rgba(35,20,8,.9) 55%,rgba(35,20,8,0));}
+  #game-area .sg-lv{background:#13203d;color:#ffd35c;font-weight:900;font-size:15px;padding:6px 12px;border-radius:18px;
+    border:2px solid #ffd35c;white-space:nowrap;}
+  #game-area .sg-bar{flex:1;height:10px;background:rgba(0,0,0,.35);border-radius:6px;overflow:hidden;position:relative;}
+  #game-area .sg-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffd35c,#ff8a3d);}
+  #game-area .sg-tick{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.6);}
+  #game-area .sg-mult{background:#fff;color:#7a4b00;font-weight:900;font-size:15px;padding:6px 12px;border-radius:18px;
+    min-width:44px;text-align:center;white-space:nowrap;transition:transform .15s;}
+  #game-area .sg-mult.hot{background:#ff5a3c;color:#fff;}
+  #game-area .sg-mult.pop{transform:scale(1.3);}
+  #game-area .sg-combo{position:absolute;left:0;right:0;text-align:center;color:#fff;font-weight:900;font-size:17px;
+    text-shadow:0 2px 0 rgba(0,0,0,.45);pointer-events:none;z-index:5;}
+
+  /* 뒤에 쌓인 서류 더미 (장식) */
+  #game-area .sg-pile{position:absolute;box-sizing:border-box;background:#f3ecdc;border:1px solid #d6cbb2;border-radius:14px;}
+
+  /* 서류 카드 */
+  #game-area .sg-card{position:absolute;left:0;top:0;box-sizing:border-box;background:#fffdf6;border-radius:14px;
+    border:1px solid #d9d1bf;box-shadow:0 6px 0 rgba(40,20,5,.35);overflow:hidden;color:#222;display:flex;flex-direction:column;
+    will-change:transform;z-index:8;}
+  #game-area .sg-card.enter{animation:sg-enter .16s ease-out;}
+  @keyframes sg-enter{from{margin-top:18px;opacity:.3}}
+  #game-area .sg-band{flex:none;height:2.1em;background:#2f4b7c;color:#fff;font-size:.62em;font-weight:800;display:flex;
+    justify-content:space-between;align-items:center;padding:0 1em;letter-spacing:1px;}
+  #game-area .sg-gauge{flex:none;height:9px;background:#e7e0cf;}
+  #game-area .sg-gauge i{display:block;height:100%;width:100%;background:#3cb371;transform-origin:left;}
+  #game-area .sg-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 .5em;position:relative;}
+  #game-area .sg-ico{font-size:3.6em;line-height:1.1;}
+  #game-area .sg-ttl{font-size:1.25em;font-weight:900;margin-top:.25em;word-break:keep-all;}
+  #game-area .sg-sub{font-size:.72em;color:#8a8170;margin-top:.3em;font-weight:700;}
+  #game-area .sg-sign{flex:none;display:flex;border-top:2px solid #e2dccd;height:2.3em;}
+  #game-area .sg-sign i{flex:1;font-style:normal;font-size:.5em;color:#aaa095;text-align:center;padding-top:.4em;border-left:2px solid #e2dccd;}
+  #game-area .sg-sign i:first-child{border-left:0;}
+  #game-area .sg-card.gold{background:#fff7d6;border-color:#e6b422;}
+  #game-area .sg-card.gold .sg-band{background:linear-gradient(90deg,#e6a100,#ffcf3d);color:#3b2600;}
+  #game-area .sg-sticker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#e53935;color:#fff;
+    font-weight:900;font-size:.95em;padding:.3em .7em;border-radius:.4em;border:3px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap;}
+
+  /* 끌 때 보이는 표시 */
+  #game-area .sg-hint{position:absolute;top:3.2em;font-weight:900;font-size:1.1em;padding:.15em .5em;border:4px solid;border-radius:.4em;opacity:0;z-index:3;}
+  #game-area .sg-hint.ok{left:.6em;color:#1e88e5;border-color:#1e88e5;transform:rotate(-14deg);}
+  #game-area .sg-hint.no{right:.6em;color:#e53935;border-color:#e53935;transform:rotate(14deg);}
+
+  /* 도장 */
+  #game-area .sg-seal{position:absolute;left:50%;top:50%;width:3.6em;height:3.6em;margin:-1.8em 0 0 -1.8em;box-sizing:border-box;
+    border:6px double #d6241f;border-radius:50%;color:#d6241f;font-weight:900;font-size:1.3em;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.3);animation:sg-slam .13s ease-out both;z-index:4;}
+  #game-area .sg-seal.no{border-color:#333;color:#333;border-radius:12px;}
+  @keyframes sg-slam{from{transform:rotate(var(--r)) scale(2.4);opacity:0}to{transform:rotate(var(--r)) scale(1);opacity:.92}}
+
+  /* 버튼 */
+  #game-area .sg-btns{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px;z-index:12;}
+  #game-area .sg-btn{flex:1;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+    font-size:22px;font-weight:900;color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.35);transition:transform .06s;}
+  #game-area .sg-btn.no{background:#e53935;}
+  #game-area .sg-btn.ok{background:#1e88e5;}
+  #game-area .sg-btn.press{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.35);}
+
+  /* 글자 효과 */
+  #game-area .sg-float{position:absolute;left:50%;font-weight:900;font-size:34px;color:#ffe14d;pointer-events:none;z-index:15;white-space:nowrap;
+    -webkit-text-stroke:1.5px rgba(0,0,0,.55);text-shadow:0 3px 0 rgba(0,0,0,.35);animation:sg-up .75s ease-out forwards;}
+  #game-area .sg-float.minus{color:#ff6b6b;}
+  #game-area .sg-float.miss{color:#f1e9d8;font-size:26px;}
+  @keyframes sg-up{0%{transform:translate(-50%,0) scale(.5)}20%{transform:translate(-50%,-10px) scale(1.15)}100%{transform:translate(-50%,-60px) scale(1);opacity:0}}
+
+  #game-area .sg-banner{position:absolute;left:50%;top:42%;z-index:25;pointer-events:none;text-align:center;opacity:0;
+    transform:translate(-50%,-50%);background:#13203d;color:#ffd35c;border:3px solid #ffd35c;border-radius:20px;padding:14px 26px;
+    box-shadow:0 6px 0 rgba(0,0,0,.35);white-space:nowrap;}
+  #game-area .sg-banner b{display:block;font-size:30px;font-weight:900;}
+  #game-area .sg-banner small{display:block;font-size:15px;color:#fff;margin-top:5px;}
+  #game-area .sg-banner.show{animation:sg-ban 1.5s ease-out forwards;}
+  @keyframes sg-ban{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}
+    20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
+
+  #game-area .sg-freeze{position:absolute;left:0;top:0;width:100%;height:100%;z-index:18;pointer-events:none;display:none;
+    box-shadow:inset 0 0 0 6px #e53935, inset 0 0 80px rgba(229,57,53,.55);}
+  #game-area .sg-freeze.on{display:block;}
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ (결재 스와이프) */
+
+// ── 서류 종류 ─────────────────────────────────────────
+var OK_DOCS = [   // 승인할 서류 → 오른쪽
+  ['📊','실적 보고서','2026 연간'], ['📝','강의 개설 신청','2027-1학기'], ['💡','특강 운영 계획','학습법특강'],
+  ['🧾','예산 집행 요청','사업비'], ['📚','교재 구입 요청','도서관'], ['🎓','수료증 발급','워크숍'],
+  ['🤝','협약 체결','산학협력'], ['🗓️','연말모임 계획','교육혁신원'], ['🖥️','장비 수리 요청','강의실'],
+  ['📋','만족도 조사','결과 보고']
+];
+var BAD_DOCS = [  // 반려할 종이 (결재 서류에 섞여 들어온 엉뚱한 것들) → 왼쪽
+  ['🛵','배달 영수증','양념반 후라이드반 + 치즈볼'], ['🛒','장보기 메모','대파·두부·계란 30구·칫솔'],
+  ['🎟️','로또 용지','이번 주도 낙첨'], ['🎤','노래방 점수표','소주 한 잔 · 98점'],
+  ['📝','손글씨 쪽지','"한 번만 통과시켜 주세요"'], ['☕','카페 쿠폰','스탬프 9/10개'],
+  ['🎮','게임기 구입','업무용(?)'], ['🛋️','안마의자 구입','휴게실(?)']
+];
+var STICKERS = ['⏰ 기한 초과', '✍️ 서명 누락', '💸 예산 초과', '📎 첨부 누락'];  // 붙어 있으면 반려!
+var GOLD_DOC = ['⭐','긴급 결재','원장님 지시'];   // 승인하면 3배
+
+// ── 승진 단계 (시간이 지날수록 어려워짐) ─────────────────
+//  time: 카드 1장 결재 제한시간(초) · bad: 반려 서류 비율 · trick: 반려 중 '스티커 함정' 비율
+var LEVELS = [
+  { at:0,  name:'신입', time:2.8,  bad:0.40, trick:0,    msg:'' },
+  { at:10, name:'주임', time:2.3,  bad:0.42, trick:0,    msg:'결재 시간 단축!' },
+  { at:22, name:'대리', time:1.9,  bad:0.45, trick:0.40, msg:'빨간 스티커 서류는 반려!' },
+  { at:34, name:'과장', time:1.55, bad:0.45, trick:0.50, msg:'결재 시간 또 단축!' },
+  { at:46, name:'원장', time:1.25, bad:0.48, trick:0.60, msg:'🌙 야근 모드 돌입' }
+];
+var GAME_SEC = 60;
+
+var sg = { raf:0, running:false, timers:[] };
+
+function sgPick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function sgEl(cls, html, parent){ var e = document.createElement('div'); e.className = cls; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
+function sgLater(fn, ms){ sg.timers.push(setTimeout(fn, ms)); }
+function sgMult(){ return Math.min(5, 1 + Math.floor(sg.combo/5)); }   // 5연속마다 배수 +1 (최대 x5)
+
+// ── 화면 배치 계산 (area 크기 기준) ─────────────────────
+function sgLayout(){
+  var W = sg.desk.clientWidth, H = sg.desk.clientHeight;
+  var hudH = 52, btnH = 86, comboH = 34;
+  var avail = H - hudH - btnH - comboH - 16;
+  var cw = Math.min(W*0.84, 360);
+  var ch = Math.min(avail, cw*1.3);
+  if (ch < cw*1.05) cw = ch/1.05;
+  sg.L = { W:W, H:H, cw:cw, ch:ch, x:(W-cw)/2, y:hudH + 8 + (avail-ch)/2, fs:cw/13 };
+  sg.comboEl.style.top = (sg.L.y + ch + 14) + 'px';
+  sg.piles.forEach(function(p, i){
+    var k = i+1;
+    p.style.width = (cw - k*16)+'px'; p.style.height = ch+'px';
+    p.style.left = (sg.L.x + k*8)+'px'; p.style.top = (sg.L.y + k*8)+'px';
+  });
+}
+
+// ── 새 카드 ───────────────────────────────────────────
+function sgSpawn(now){
+  var Lv = LEVELS[sg.lv], P = sg.L;
+  var r = Math.random(), kind, d, sticker = '';
+  if (r < 0.08){ kind='gold'; d=GOLD_DOC; }
+  else if (r < 0.08 + Lv.bad){
+    kind='bad';
+    if (Math.random() < Lv.trick){ d = sgPick(OK_DOCS); sticker = sgPick(STICKERS); }   // 정상처럼 보이지만 스티커!
+    else d = sgPick(BAD_DOCS);
+  } else { kind='ok'; d=sgPick(OK_DOCS); }
+
+  sg.no++;
+  var el = sgEl('sg-card enter' + (kind==='gold' ? ' gold' : ''),
+    '<div class="sg-band"><span>' + (kind==='gold' ? '⚡ 긴급 결재' : '결재 문서') + '</span><span>No.' + sg.no + '</span></div>' +
+    '<div class="sg-gauge"><i></i></div>' +
+    '<div class="sg-main"><div class="sg-ico">'+d[0]+'</div><div class="sg-ttl">'+d[1]+'</div><div class="sg-sub">'+d[2]+'</div>' +
+      (sticker ? '<div class="sg-sticker">'+sticker+'</div>' : '') + '</div>' +
+    '<div class="sg-sign"><i>담당</i><i>팀장</i><i>원장</i></div>' +
+    '<div class="sg-hint ok">승인</div><div class="sg-hint no">반려</div>', sg.layer);
+  el.style.width = P.cw+'px'; el.style.height = P.ch+'px'; el.style.fontSize = P.fs+'px';
+  el.style.transform = 'translate('+P.x+'px,'+P.y+'px)';
+
+  var inLv = sg.elapsed - Lv.at;
+  var c = { el:el, kind:kind, t0:now, limit:Math.max(0.95, Lv.time - inLv*0.012), done:false, dx:0, drag:null,
+            gauge:el.querySelector('.sg-gauge i'), hOk:el.querySelector('.sg-hint.ok'), hNo:el.querySelector('.sg-hint.no') };
+  el.addEventListener('pointerdown', function(e){ sgDragStart(c, e); });
+  el.addEventListener('pointermove', function(e){ sgDragMove(c, e); });
+  el.addEventListener('pointerup',   function(e){ sgDragEnd(c, e); });
+  el.addEventListener('pointercancel', function(e){ sgDragEnd(c, e); });
+  sg.cur = c;
+}
+
+function sgPlace(c, dx){
+  var P = sg.L;
+  c.el.style.transform = 'translate('+(P.x+dx)+'px,'+(P.y+Math.abs(dx)*0.06)+'px) rotate('+(dx*0.06)+'deg)';
+  var k = Math.min(1, Math.abs(dx)/(P.cw*0.28));
+  c.hOk.style.opacity = dx > 0 ? k : 0;
+  c.hNo.style.opacity = dx < 0 ? k : 0;
+}
+
+// ── 밀기(스와이프) ─────────────────────────────────────
+function sgDragStart(c, e){
+  if (!YearEndGame.isPlaying() || c.done || sg.cur !== c) return;
+  e.preventDefault();
+  c.drag = { id:e.pointerId, x0:e.clientX, t:performance.now() };
+  c.el.style.transition = 'none';
+  try { c.el.setPointerCapture(e.pointerId); } catch(err){}
+}
+function sgDragMove(c, e){
+  if (!c.drag || c.done || e.pointerId !== c.drag.id) return;
+  c.dx = e.clientX - c.drag.x0;
+  sgPlace(c, c.dx);
+}
+function sgDragEnd(c, e){
+  if (!c.drag || e.pointerId !== c.drag.id) return;
+  var dt = performance.now() - c.drag.t, dx = c.dx;
+  c.drag = null;
+  if (c.done) return;
+  var flick = Math.abs(dx) > 30 && dt < 220;                 // 짧게 휙 튕겨도 인정
+  if (Math.abs(dx) > sg.L.cw*0.28 || flick){ sgDecide(dx > 0); return; }
+  c.dx = 0;
+  c.el.style.transition = 'transform .15s';
+  sgPlace(c, 0);
+}
+
+// ── 판정 ──────────────────────────────────────────────
+function sgDecide(approve){
+  if (!YearEndGame.isPlaying() || !sg.running) return;
+  var c = sg.cur, now = performance.now();
+  if (!c || c.done || now < sg.lockUntil) return;
+  c.done = true; sg.cur = null;
+
+  var correct = approve ? c.kind !== 'bad' : c.kind === 'bad';
+  var seal = sgEl('sg-seal' + (approve ? '' : ' no'), '', c.el.querySelector('.sg-main'));
+  seal.textContent = approve ? '승인' : '반려';
+  seal.style.setProperty('--r', (Math.random()*30-15)+'deg');
+  c.hOk.style.opacity = 0; c.hNo.style.opacity = 0;
+
+  var P = sg.L, dir = approve ? 1 : -1;
+  sgLater(function(){
+    c.el.style.transition = 'transform .24s ease-in, opacity .24s';
+    c.el.style.transform = 'translate('+(P.x + dir*P.W*1.1)+'px,'+(P.y-30)+'px) rotate('+(dir*28)+'deg)';
+    c.el.style.opacity = '.6';
+  }, 80);
+  sgLater(function(){ c.el.remove(); }, 360);
+
+  if (correct){
+    sg.combo++;
+    var m = sgMult();
+    var base = (c.kind === 'gold') ? 3 : 1;
+    var fast = (now - c.t0) < c.limit*450 ? 1 : 0;           // 빨리 결재하면 +1
+    var pts = base*m + fast;
+    YearEndGame.addScore(pts);
+    sgFloat('+'+pts + (fast ? ' ⚡' : ''), '');
+    if (c.kind === 'gold') YearEndGame.beep({ note:'E6', bell:true });
+    sg.nextAt = now + 110;
+  } else {
+    sg.combo = 0;
+    YearEndGame.addScore(-2);
+    sgFloat(c.kind === 'bad' ? '-2 반려했어야죠!' : '-2 승인했어야죠!', 'minus');
+    YearEndGame.beep({ note:'A4', to:'A2', dur:0.35, type:'sawtooth', vol:0.4 });
+    sg.freeze.classList.add('on');
+    sgLater(function(){ sg.freeze.classList.remove('on'); }, 550);
+    sg.lockUntil = now + 550;
+    sg.nextAt = now + 600;
+  }
+  sgHud();
+}
+
+function sgTimeout(now){                                     // 제한시간 초과 → 미결
+  var c = sg.cur; c.done = true; sg.cur = null;
+  sg.combo = 0; sgHud();
+  sgFloat('미결! 콤보 끊김', 'miss');
+  YearEndGame.sound('tick');
+  c.el.style.transition = 'transform .3s ease-in, opacity .3s';
+  c.el.style.transform = 'translate('+sg.L.x+'px,'+(sg.L.H)+'px) rotate(8deg)';
+  c.el.style.opacity = '.5';
+  sgLater(function(){ c.el.remove(); }, 320);
+  sg.nextAt = now + 150;
+}
+
+// ── 화면 효과 ─────────────────────────────────────────
+function sgFloat(txt, cls){
+  var f = sgEl('sg-float ' + cls, '', sg.desk);
+  f.textContent = txt;
+  f.style.top = (sg.L.y + sg.L.ch*0.35) + 'px';
+  sgLater(function(){ f.remove(); }, 760);
+}
+function sgHud(){
+  var m = sgMult();
+  sg.multEl.textContent = 'x' + m;
+  sg.multEl.className = 'sg-mult' + (m >= 3 ? ' hot' : '');
+  sg.comboEl.textContent = sg.combo >= 2 ? '🔥 ' + sg.combo + ' 연속 정답' : '';
+  if (m > sg.lastMult){
+    sg.multEl.classList.add('pop'); sgLater(function(){ sg.multEl.classList.remove('pop'); }, 160);
+    YearEndGame.beep([{ note:'G5', dur:0.08 }, { note:'D6', at:0.07, dur:0.12 }]);
+  }
+  sg.lastMult = m;
+}
+function sgBanner(title, sub){
+  sg.banner.innerHTML = '<b>'+title+'</b>' + (sub ? '<small>'+sub+'</small>' : '');
+  sg.banner.classList.remove('show'); void sg.banner.offsetWidth; sg.banner.classList.add('show');
+}
+
+// ── 메인 루프 (requestAnimationFrame 하나) ───────────────
+function sgLoop(now){
+  if (!sg.running) return;
+  var dt = Math.min(0.05, (now - sg.last)/1000); sg.last = now;
+  sg.elapsed += dt;
+
+  if (sg.lv < LEVELS.length-1 && sg.elapsed >= LEVELS[sg.lv+1].at){   // 승진
+    sg.lv++;
+    var Lv = LEVELS[sg.lv];
+    sg.lvEl.textContent = 'LV.'+(sg.lv+1)+' '+Lv.name;
+    sgBanner('📈 승진! '+Lv.name, Lv.msg);
+    YearEndGame.beep([{ note:'C5' }, { note:'E5', at:0.09 }, { note:'G5', at:0.18 }, { note:'C6', at:0.27, dur:0.25 }]);
+    if (sg.lv === LEVELS.length-1) sg.night.classList.add('on');
+  }
+  sg.fill.style.width = Math.min(100, sg.elapsed/GAME_SEC*100) + '%';
+
+  if (!sg.cur && now >= sg.nextAt) sgSpawn(now);
+  var c = sg.cur;
+  if (c && !c.done){
+    var left = 1 - (now - c.t0)/(c.limit*1000);
+    c.gauge.style.transform = 'scaleX(' + Math.max(0, left) + ')';
+    c.gauge.style.background = left > 0.5 ? '#3cb371' : left > 0.25 ? '#f5a623' : '#e53935';
+    if (left <= 0) sgTimeout(now);
+  }
+  sg.raf = requestAnimationFrame(sgLoop);
+}
+
+function sgStopAll(){
+  sg.running = false;
+  cancelAnimationFrame(sg.raf);
+  sg.timers.forEach(clearTimeout); sg.timers = [];
+  if (sg.cur) sg.cur.done = true;
+}
+
+YearEndGame.init({
+  title: '결재 스와이프',
+  howTo: '서류를 오른쪽으로 밀면 승인, 왼쪽은 반려! 영수증·로또 같은 엉뚱한 종이와 빨간 스티커 서류는 반려. 연속 정답이면 점수 배수 UP',
+
+  onStart: function (area) {
+    sgStopAll();
+    area.innerHTML = '';
+    sg.desk   = sgEl('sg-desk', '', area);
+    sg.night  = sgEl('sg-night', '', sg.desk);
+    sg.piles  = [sgEl('sg-pile', '', sg.desk), sgEl('sg-pile', '', sg.desk)];
+    sg.piles.reverse();
+    sg.layer  = sgEl('sg-layer', '', sg.desk);
+    sg.comboEl= sgEl('sg-combo', '', sg.desk);
+    var hud   = sgEl('sg-hud', '', sg.desk);
+    sg.lvEl   = sgEl('sg-lv', 'LV.1 신입', hud);
+    var bar   = sgEl('sg-bar', '', hud);
+    sg.fill   = sgEl('sg-fill', '', bar);
+    for (var k=1;k<LEVELS.length;k++){ var tk = sgEl('sg-tick', '', bar); tk.style.left = (LEVELS[k].at/GAME_SEC*100)+'%'; }
+    sg.multEl = sgEl('sg-mult', 'x1', hud);
+
+    var btns = sgEl('sg-btns', '', sg.desk);
+    [['no','✋ 반려',false], ['ok','승인 ✅',true]].forEach(function(b){
+      var el = sgEl('sg-btn ' + b[0], b[1], btns);
+      el.addEventListener('pointerdown', function(e){
+        e.preventDefault();
+        if (!YearEndGame.isPlaying()) return;
+        el.classList.add('press'); sgLater(function(){ el.classList.remove('press'); }, 90);
+        sgDecide(b[2]);
+      });
+    });
+    sg.freeze = sgEl('sg-freeze', '', sg.desk);
+    sg.banner = sgEl('sg-banner', '', sg.desk);
+
+    sgLayout();
+    sg.cur = null; sg.no = 100; sg.lv = 0; sg.combo = 0; sg.lastMult = 1;
+    sg.elapsed = 0; sg.lockUntil = 0; sg.last = performance.now(); sg.nextAt = sg.last + 200;
+    sgHud();
+    sg.running = true;
+    sg.raf = requestAnimationFrame(sgLoop);
+  },
+
+  onEnd: function () {
+    sgStopAll();
+  }
+});
+
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>
