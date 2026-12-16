@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>퇴근길 60초 – 오늘은 칼퇴근!</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  #game-area { background: #14243b; }
+  #game-area .commute { position:absolute; inset:0; display:flex; flex-direction:column; overflow:hidden; font-family:system-ui,sans-serif; color:#fff; user-select:none; touch-action:none; }
+  #game-area .commute-head { flex:none; padding:8px 10px 5px; text-align:center; background:#14243b; }
+  #game-area .commute-title { font-size:clamp(16px,4.5vw,23px); font-weight:900; color:#ffe2a1; }
+  #game-area .commute-stage { font-size:12px; color:#c8d9eb; margin-top:3px; }
+  #game-area .commute-road { flex:1; min-height:0; width:100%; display:block; touch-action:none; }
+  #game-area .commute-message { flex:none; text-align:center; font-size:13px; font-weight:700; color:#ffe2a1; height:24px; line-height:24px; overflow:hidden; }
+  #game-area .commute-controls { flex:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:4px 10px 8px; }
+  #game-area .commute-controls button { min-height:46px; border:1px solid #637f9f; border-radius:12px; background:#263e5b; color:#fff; font-size:15px; font-weight:800; touch-action:none; }
+  #game-area .commute-controls button.chosen { background:#f6d58a; color:#17263d; border-color:#f6d58a; }
+  #game-area .commute-legend { flex:none; text-align:center; font-size:11px; color:#c8d9eb; padding:0 5px 6px; }
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ */
+var commute = null;
+(function () {
+  'use strict';
+  var goods = [ ['☕','커피 한 잔',2], ['🍪','달콤한 간식',3], ['❤️','동료의 응원',5], ['✅','업무 완료',5], ['🎫','연차 휴가',10], ['🏠','칼퇴근 찬스',15] ];
+  var bads = [ ['📞','퇴근 직전 전화',-3], ['📑','긴급 업무',-3], ['📧','급한 이메일',-3], ['👥','갑작스러운 회의',-5], ['💻','시스템 오류',-5], ['📚','추가 자료 요청',-5] ];
+  var phases = ['평화로운 퇴근길','잠깐만요! 이것만…','퇴근 위기!','마지막 칼퇴근 사수!'];
+  function stop() {
+    if (!commute) return;
+    commute.active=false;
+    cancelAnimationFrame(commute.frame);
+    commute.listeners.forEach(function(x){x[0].removeEventListener('pointerdown',x[1]);});
+    commute.listeners=[];
+    commute.buttons.forEach(function(b){b.disabled=true;});
+  }
+  function start(area) {
+    stop(); area.innerHTML='';
+    var root=document.createElement('div'); root.className='commute';
+    root.innerHTML='<div class="commute-head"><div class="commute-title">퇴근길 60초 · 오늘은 칼퇴근!</div><div class="commute-stage"></div></div><canvas class="commute-road" aria-label="3차선 퇴근길"></canvas><div class="commute-message" aria-live="off">행복 아이템이 있는 차선으로 이동!</div><div class="commute-controls"><button type="button">◀ 왼쪽</button><button type="button">▲ 중앙</button><button type="button">오른쪽 ▶</button></div><div class="commute-legend">🟢 행복 아이템 +점수 · 🔴 업무 장애물 −점수</div>';
+    area.appendChild(root);
+    var canvas=root.querySelector('canvas'), ctx=canvas.getContext('2d');
+    var s=commute={active:true,frame:0,listeners:[],buttons:Array.from(root.querySelectorAll('button')),lane:1,rows:[],seed:2442,seq:0,next:0,start:null,w:0,h:0,ratio:0,flashUntil:0};
+    var message=root.querySelector('.commute-message'), stage=root.querySelector('.commute-stage');
+    function random(){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
+    function choose(lane){if(!s.active || !YearEndGame.isPlaying())return;s.lane=lane;s.buttons.forEach(function(b,i){b.classList.toggle('chosen',i===lane);});}
+    function listen(el,fn){el.addEventListener('pointerdown',fn);s.listeners.push([el,fn]);}
+    s.buttons.forEach(function(b,i){listen(b,function(e){e.preventDefault();choose(i);});});
+    listen(canvas,function(e){if(!s.active || !YearEndGame.isPlaying())return; e.preventDefault();var r=canvas.getBoundingClientRect();choose(Math.max(0,Math.min(2,Math.floor((e.clientX-r.left)/r.width*3))));});
+    s.buttons[1].classList.add('chosen');
+    function spawn(t,phase){
+      var g=Math.floor(random()*3), b=(g+1+Math.floor(random()*2))%3;
+      var gi=Math.floor(random()*4); if(s.seq%9===5)gi=4;if(s.seq%13===10)gi=5;
+      var items=[null,null,null]; items[g]=goods[gi];items[b]=bads[Math.floor(random()*(phase?6:3))];
+      if(phase>=2 && s.seq%3!==0)items[3-g-b]=bads[Math.floor(random()*6)];
+      s.rows.push({born:t,travel:[2.8,2.45,2.05,1.7][phase],items:items,hit:false});s.seq++;
+    }
+    function draw(t,phase){
+      var w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(2,window.devicePixelRatio||1);if(!w||!h)return;
+      if(w!==s.w||h!==s.h||ratio!==s.ratio){s.w=w;s.h=h;s.ratio=ratio;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      var grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#192a43');grad.addColorStop(1,'#43566c');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+      var lw=w/3, py=h-39, size=Math.min(38,lw*.36,Math.max(20,h*.13));
+      ctx.fillStyle='rgba(255,220,145,.09)';ctx.fillRect(s.lane*lw,0,lw,h);
+      ctx.strokeStyle='#8293a8';ctx.lineWidth=1.5;ctx.setLineDash([10,12]);ctx.lineDashOffset=-(t*65)%22;for(var i=1;i<3;i++){ctx.beginPath();ctx.moveTo(i*lw,0);ctx.lineTo(i*lw,h);ctx.stroke();}ctx.setLineDash([]);
+      ctx.strokeStyle='#f6d58a';ctx.globalAlpha=.65;ctx.beginPath();ctx.moveTo(0,py);ctx.lineTo(w,py);ctx.stroke();ctx.globalAlpha=1;
+      s.rows.forEach(function(row){var f=(t-row.born)/row.travel,y=-30+f*(py+30);if(row.hit)return;row.items.forEach(function(item,i){if(!item)return;var x=(i+.5)*lw;ctx.fillStyle=item[2]>0?'#245c4a':'#703d4b';ctx.strokeStyle=item[2]>0?'#77d9a3':'#f19b9e';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(x-size*.83,y-size*.78,size*1.66,size*1.56,9);ctx.fill();ctx.stroke();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=size*.86+'px system-ui';ctx.fillText(item[0],x,y-3);ctx.font='bold 11px system-ui';ctx.fillStyle='#fff';ctx.fillText((item[2]>0?'+':'')+item[2],x,y+size*.54);});});
+      var x=(s.lane+.5)*lw;ctx.fillStyle='#17243b';ctx.beginPath();ctx.ellipse(x,py+24,25,6,0,0,Math.PI*2);ctx.fill();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.min(46,lw*.52)+'px system-ui';ctx.fillText('🏃‍♀️',x,py+7);
+      if(t<s.flashUntil){ctx.strokeStyle=s.flashColor;ctx.lineWidth=4;ctx.strokeRect(2,2,w-4,h-4);}
+    }
+    function tick(now){
+      if(!s.active)return;
+      if(s.start===null)s.start=now;
+      var t=(now-s.start)/1000, phase=Math.min(3,Math.floor(t/15));
+      stage.textContent='STEP '+(phase+1)+' · '+phases[phase];
+      if(YearEndGame.isPlaying()){
+        while(s.next<=t && s.next<58){var p=Math.min(3,Math.floor(s.next/15));spawn(s.next,p);s.next += [1.5,1.25,1.05,.87][p];}
+        s.rows.forEach(function(row){if(!row.hit && t>=row.born+row.travel){row.hit=true;var item=row.items[s.lane];if(item){YearEndGame.addScore(item[2]);message.textContent=item[1]+' '+(item[2]>0?'+':'')+item[2]+'점';s.flashColor=item[2]>0?'#77d9a3':'#f19b9e';s.flashUntil=t+.22;}else{message.textContent='아슬아슬하게 통과!';}}});
+        s.rows=s.rows.filter(function(row){return !row.hit;});
+      }
+      draw(t,phase);s.frame=requestAnimationFrame(tick);
+    }
+    s.frame=requestAnimationFrame(tick);
+  }
+  YearEndGame.init({
+    title: '퇴근길 60초 – 오늘은 칼퇴근!',
+    howTo: '차선을 터치해 업무 장애물은 피하고 행복 아이템을 모으세요! 행복 +2~15점, 업무 -3~5점.',
+    onStart: function(area){start(area);},
+    onEnd: function(){stop();if(commute){var m=commute.buttons[0].closest('.commute').querySelector('.commute-message');m.textContent='올해도 정말 수고하셨습니다!';}}
+  });
+})();
+
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>
