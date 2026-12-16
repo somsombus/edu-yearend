@@ -212,7 +212,11 @@ body.yt-screen { overflow: hidden; }
 .ye-host { max-width: 1200px; margin: 0 auto; }
 .ye-host-title { text-align: center; padding: 22px 0 6px; }
 .ye-host-title h1 { font-size: 2.2em; margin: 0; }
-.ye-host-title p { margin: 6px 0 0; color: var(--muted); }
+.ye-host-title p { margin: 6px 0 0; color: var(--muted); white-space: pre-line; }
+/* 점수 기준: 게임 소개 아래 차분한 상자 */
+.ye-host-score { display: inline-block; max-width: min(760px, 100%); margin: 12px auto 0; padding: 9px 18px 10px; border-radius: 12px; text-align: left;
+  background: rgba(127, 160, 214, .12); border: 1px solid rgba(127, 160, 214, .28); color: var(--body); line-height: 1.5; white-space: pre-line; }
+.ye-host-score b { margin-right: 8px; font-size: .85em; font-weight: 600; letter-spacing: .04em; color: #9FB6DA; }
 .ye-host-grid { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; align-items: start; margin-top: 18px; }
 .ye-qr { background: #fff; border-radius: var(--r-media); padding: 14px; }
 .ye-qr svg { display: block; width: 100%; height: auto; }

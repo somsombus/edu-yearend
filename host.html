@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진행 화면</title>
-<script src="common/ye.js?v=3"></script>
-<script src="common/qrcode.js?v=3"></script>
+<script src="common/ye.js?v=4"></script>
+<script src="common/qrcode.js?v=4"></script>
 </head>
 <body class="ye-page">
 <main class="ye-host" id="app"><p class="ye-muted ye-center" style="padding-top:20vh">불러오는 중…</p></main>
@@ -29,7 +29,8 @@
     return '<div class="ye-host-title">' +
       (info.practice && info.phase !== 'idle' ? '<span class="ye-tag">🧪 연습 판 · 순위에 반영되지 않아요</span>' : '') +
       '<h1>' + esc(info.game.title) + '</h1>' +
-      '<p>제작 ' + esc(info.game.creator) + (info.game.desc ? ' · ' + esc(info.game.desc) : '') + '</p></div>';
+      '<p>제작 ' + esc(info.game.creator) + (info.game.desc ? ' · ' + esc(info.game.desc) : '') + '</p>' +
+      (info.game.score ? '<div class="ye-host-score"><b>점수 기준</b>' + esc(info.game.score) + '</div>' : '') + '</div>';
   }
 
   function render() {
