@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>게임 이름</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  /* ▼ 게임 스타일 — 자유롭게 바꾸세요. 단, 선택자는 모두 #game-area 로 시작 (엔진 화면을 건드리지 않게) */
+  #game-area { background:#082739; }
+  #game-area .fg { height:100%; display:flex; flex-direction:column; background:#082739; color:#fff; text-align:center; font-family:system-ui,sans-serif; user-select:none; }
+  #game-area .fg header { padding:8px 4px; flex:none; }
+  #game-area .fg-title { font-size:clamp(15px,5vw,24px); font-weight:800; }
+  #game-area .fg-slots { display:flex; justify-content:center; gap:6px; margin-top:7px; }
+  #game-area .fg-slots span { display:grid; place-items:center; width:31px; min-width:0; height:29px; border:1px solid #65adba; border-radius:7px; color:#c6e1e7; font-weight:800; }
+  #game-area .fg-slots .caught { background:#fbe187; color:#17333c; border-color:#fbe187; }
+  #game-area .fg-sea { flex:1; min-height:0; overflow:hidden; position:relative; touch-action:none; background:radial-gradient(ellipse at 15% 0%,#80cecb80,transparent 55%),linear-gradient(#11778d,#103d60 65%,#091e38); }
+  #game-area .fg-fish { width:clamp(95px,32vw,152px); height:min(64px,14%); transform:translate(-50%,-50%); position:absolute; display:grid; place-items:center; cursor:pointer; }
+  #game-area .fg-fish svg { width:100%; height:100%; position:absolute; inset:0; pointer-events:none; }
+  #game-area .fg-fish span { position:relative; pointer-events:none; border-radius:8px; padding:1px 5px; background:#061b2bed; color:#fff; font-size:clamp(13px,4.2vw,21px); font-weight:900; white-space:nowrap; }
+  #game-area .fg-line { position:absolute; z-index:2; top:0; width:2px; background:#fef2bd; pointer-events:none; }
+  #game-area .fg-line::after { content:'J'; position:absolute; bottom:-8px; left:-3px; color:#fff2bd; font:bold 15px system-ui; }
+  #game-area .fg-msg { padding:7px 3px; font-size:clamp(12px,3.5vw,16px); flex:none; color:#fbe187; }
+  #game-area .fg-fish[hidden] { display:none; }
+  #game-area .fg-fish.fg-warn svg { filter:brightness(1.5); }
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ (아래는 "움직이는 버튼 터치하기" 예시) */
+
+(function(){
+'use strict';
+const stages = ['교육혁신원','교육성과평가센터','교수학습개발센터','DKU아너스센터'];
+const lures = ['별','달','솔','밤','봄'];
+const bodies = [
+ '<path fill="#527e9b" d="M12 48Q14 20 48 19Q80 20 112 48L123 51Q138 30 157 38L143 58L157 75Q138 78 122 62Q95 79 57 78Q19 77 12 60Z"/><path fill="#bfd8dc" d="M13 57Q59 65 105 58Q84 80 49 77Q20 74 13 57Z"/><path fill="#37617e" d="M65 61Q89 70 78 84L61 70Z"/>',
+ '<path fill="#557b8b" d="M8 53Q39 32 66 35L92 10L95 38Q114 43 130 50L153 26L146 54L154 75L129 59Q88 75 47 68Z"/><path fill="#cbdedf" d="M10 55Q52 59 76 53L127 55Q86 77 47 67Z"/><path fill="#456777" d="M63 54L90 58L86 79Z"/><path d="M29 56l8 2m4-15v7m5-8v7" stroke="#284752" fill="none"/>',
+ '<path fill="#8caec5" d="M8 46L25 35Q53 31 91 41Q133 55 154 47Q133 65 90 52Q51 45 25 54Z"/><path fill="#daf1ef" d="M9 45Q44 39 82 45Q125 58 152 48Q130 62 87 52Q43 44 24 53Z"/><path fill="#bad2de" d="M23 36Q54 22 90 40Z"/>',
+ '<path fill="#954f56" d="M15 42Q44 23 82 25L114 35L129 56L107 75Q55 86 25 59Z"/><path fill="#c2796d" d="M36 48Q56 14 105 26Q135 34 140 50Q135 70 110 74Q58 81 36 48Z"/><path stroke="#a96662" stroke-width="4" fill="none" stroke-linecap="round" d="M39 46Q24 38 8 35M39 50Q18 50 5 56M41 54Q23 58 13 66M44 59Q32 67 18 73"/>',
+ '<path fill="#aa5a62" d="M55 39Q55 13 86 14Q121 16 118 49Q114 64 92 68Q60 69 55 39Z"/><path stroke="#aa5a62" stroke-width="8" fill="none" stroke-linecap="round" d="M65 52Q44 78 15 59M71 56Q44 92 23 76M79 60Q66 88 43 84M88 61Q78 90 64 86M96 62Q91 95 106 79M102 59Q120 87 135 71M109 53Q132 71 145 56M111 46Q134 60 151 46"/>'
+];
+const eyes=[[28,45],[23,49],[21,42],[43,44],[66,44]];
+let G;
+function graphic(i){const [x,y]=eyes[i];return `<svg aria-hidden="true" viewBox="0 0 160 95">${bodies[i]}<circle cx="${x}" cy="${y}" r="4" fill="#e8dcb5"/><circle cx="${x-1}" cy="${y}" r="2.5" fill="#122434"/></svg>`;}
+function stop(){if(!G)return;cancelAnimationFrame(G.frame);G.sea.removeEventListener('pointerdown',G.hit);G.line.hidden=true;G=null;}
+function setup(g){
+ g.fish.forEach(f=>f.el.remove());g.fish=[];g.slots=[];g.slotBox.replaceChildren();g.bag.clear();
+ g.letters=[...stages[g.stage]];
+  g.letters.forEach(word=>{const el=document.createElement('span');el.textContent=word;g.slotBox.append(el);g.slots.push(el);});
+  [...g.letters,...lures].forEach((word,i)=>{const el=document.createElement('div');el.className='fg-fish';el.innerHTML=graphic(i%5)+'<span></span>';el.lastElementChild.textContent=word;if(!(i%2))el.firstElementChild.style.transform='scaleX(-1)';g.sea.append(el);g.fish.push({el,word});});
+ g.msg.textContent=`${g.stage+1}/4단계 · ${stages[g.stage]} 글자를 낚으세요!`;
+}
+function catchFish(g,f){
+ if(!f || !g.letters.includes(f.word)){g.msg.textContent=f?'방해 물고기! 점수 변화 없어요.':'놓쳤어요! 물고기를 톡 누르세요.';return;}
+ if(g.bag.has(f.word)){g.msg.textContent=`‘${f.word}’은 이미 낚았어요.`;return;}
+ g.bag.add(f.word);g.msg.textContent=`‘${f.word}’ 낚았다!`;
+ g.slots.forEach((el,i)=>el.classList.toggle('caught',g.bag.has(g.letters[i])));
+ if(g.bag.size===g.letters.length){
+  YearEndGame.addScore(100);
+  if(g.stage+1<stages.length){const done=stages[g.stage++];setup(g);g.msg.textContent=`${done} 완성! +100점 · ${g.stage+1}/4단계`;}else{g.done=true;g.fish.forEach(f=>f.el.remove());g.fish=[];g.msg.textContent='네 단계 모두 완성! 총 400점';}
+ }
+}
+function frame(g,t){
+ if(G!==g)return;
+ g.dt=g.last===null?0:Math.min(40,t-g.last);g.elapsed+=g.dt;g.last=t;
+ const w=g.sea.clientWidth,h=g.sea.clientHeight;
+ g.fish.forEach((f,i)=>{
+  if(g.cast && g.cast.f===f)return;
+  const phase=(g.elapsed+i*397+Math.floor(i*i*91.7))%(2400+i*137);
+  f.clock=(f.clock||0)+g.dt*(phase>1630&&phase<2080?2.35:1);
+  f.el.classList.toggle('fg-warn',phase>=1440&&phase<=1630);
+  const u=f.clock/1000, seed=i*2.399963;
+  const x=w*(.5+.32*Math.sin(u*(.96+i*.052)+seed)+.065*Math.sin(u*1.71+seed*2));
+  const y=h*(.5+.35*Math.sin(u*(.61+i*.057)+seed*1.59)+.055*Math.sin(u*1.38+seed*3));
+  const dx=.32*(.96+i*.052)*Math.cos(u*(.96+i*.052)+seed)+.065*1.71*Math.cos(u*1.71+seed*2);
+  f.el.firstElementChild.style.transform=dx>0?'scaleX(-1)':'scaleX(1)';
+  f.el.style.left=x+'px';f.el.style.top=y+'px';
+ });
+ if(g.cast){
+  const c=g.cast,p=Math.min(1,(t-c.start)/420), depth=c.y*(p<.28?p/.28:(1-p)/.72);
+  g.line.style.height=Math.max(0,depth)+'px';
+  if(c.f&&p>=.28)c.f.el.style.top=depth+'px';
+  if(p>=1){g.line.hidden=true;g.cast=null;if(c.f){c.f.el.hidden=true;catchFish(g,c.f);c.f.returnAt=t+430;}else catchFish(g,null);}
+ }
+ g.fish.forEach(f=>{if(f.returnAt&&t>=f.returnAt){f.returnAt=0;f.el.hidden=false;}});
+ g.frame=requestAnimationFrame(t=>frame(g,t));
+}
+YearEndGame.init({
+ title:'교육혁신원 글자 낚시',
+ howTo:'물고기를 터치해 위에 표시된 글자를 순서 없이 낚으세요. 단어 하나를 완성할 때마다 100점!',
+ onStart:function(area){
+  stop();area.innerHTML='<div class="fg"><header><div class="fg-title">🎣 교육혁신원 글자 낚시</div><div class="fg-slots"></div></header><div class="fg-sea" aria-label="낚시터"><div class="fg-line" hidden></div></div><div class="fg-msg">물고기를 톡! 교·육·혁·신·원만 모으세요.</div></div>';
+  const sea=area.querySelector('.fg-sea');
+  const g=G={sea,line:area.querySelector('.fg-line'),msg:area.querySelector('.fg-msg'),bag:new Set(),last:null,elapsed:0,fish:[],slots:[]};
+  g.stage=0;g.slotBox=area.querySelector('.fg-slots');setup(g);
+  g.hit=function(e){if(G!==g||!YearEndGame.isPlaying()||g.cast||g.done)return;const r=sea.getBoundingClientRect();const f=g.fish.find(f=>!f.el.hidden&&f.el.contains(e.target));const x=f?parseFloat(f.el.style.left):e.clientX-r.left;const y=f?parseFloat(f.el.style.top):e.clientY-r.top;g.cast={start:performance.now(),y,f};g.line.style.left=x+'px';g.line.style.height='0';g.line.hidden=false;};
+  sea.addEventListener('pointerdown',g.hit);g.frame=requestAnimationFrame(t=>frame(g,t));
+ },
+ onEnd:function(){stop();}
+});
+})();
+
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>
