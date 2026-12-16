@@ -7,41 +7,86 @@
 <!-- ▼ 공통 엔진 (수정 금지) -->
 <script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
 <style>
+  /* 선택자는 모두 #game-area 로 시작 (제작자 개발 규칙 3번) */
   #game-area { background: linear-gradient(#bfe6ff, #eaf7ff); }
-  .balloon {
-    position: absolute; left: 0; top: 0; font-size: 56px; line-height: 1; cursor: pointer;
+  /* 풍선: 도형으로 그림 (글자를 풍선 한가운데에 정확히 얹기 위해) */
+  #game-area .balloon {
+    position: absolute; left: 0; top: 0; width: 56px; height: 96px; cursor: pointer;
     will-change: transform; touch-action: manipulation;
   }
-  .balloon.gold { filter: drop-shadow(0 0 10px #ffcc00) saturate(2) hue-rotate(35deg); }
-  .pop { position: absolute; font-weight: 900; font-size: 26px; color: #ff4d6d; pointer-events: none;
-    animation: up .6s ease-out forwards; }
+  #game-area .balloon .body {
+    position: absolute; left: 0; top: 0; width: 56px; height: 68px;
+    border-radius: 50% 50% 47% 47% / 56% 56% 44% 44%;
+    background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .75) 0 7%, rgba(255, 255, 255, 0) 8%), var(--c);
+    box-shadow: inset -7px -9px 0 rgba(0, 0, 0, .1);
+    display: flex; align-items: center; justify-content: center;
+    font: 900 26px/1 sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  }
+  #game-area .balloon .body::after { /* 풍선 매듭 */
+    content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px;
+    border: 6px solid transparent; border-bottom: 0; border-top: 7px solid var(--c);
+  }
+  #game-area .balloon .string {
+    position: absolute; left: 27px; top: 74px; width: 2px; height: 22px; border-radius: 1px; background: rgba(60, 80, 110, .35);
+  }
+  /* 글자 풍선 (교·육·혁·신·원): 금빛 테두리로 반짝 */
+  #game-area .balloon.word .body {
+    box-shadow: inset -7px -9px 0 rgba(0, 0, 0, .1), 0 0 0 3px #fff, 0 0 18px 6px rgba(255, 196, 60, .85);
+    animation: glow .8s ease-in-out infinite alternate;
+  }
+  @keyframes glow { to { transform: scale(1.06); } }
+  #game-area .pop {
+    position: absolute; font-weight: 900; font-size: 26px; color: #ff4d6d; pointer-events: none;
+    text-shadow: 0 1px 0 #fff; white-space: nowrap; animation: up .6s ease-out forwards;
+  }
+  #game-area .pop.big { font-size: 30px; color: #e0a100; }
+  #game-area .pop.bad { font-size: 30px; color: #4a5a78; }
   @keyframes up { to { transform: translateY(-40px); opacity: 0; } }
 </style>
 </head>
 <body>
 <div id="game-area"></div>
 <script>
-/* ▼▼▼ 게임 코드: 풍선 터뜨리기 (예제) ▼▼▼ */
+/* ▼▼▼ 게임 코드: 풍선 터뜨리기 ▼▼▼
+ * 글자 없는 풍선 +1점 · '교·육·혁·신·원' 글자 풍선 +3점 · 그 밖의 글자(비슷하게 생긴 함정) 풍선 -3점
+ * 글자 풍선은 모두 같은 모양이라 글자를 읽고 눌러야 함 */
 var area, balloons = [], raf = 0, spawnT = 0, lastT = 0, elapsed = 0;
+var LETTERS = ['교', '육', '혁', '신', '원'];                          // +3점
+var TRAPS = ['고', '요', '욱', '윽', '헉', '혀', '선', '산', '완', '윈']; // -3점 (닮은 글자)
+var COLORS = ['#ff6b8b', '#6cb7ff', '#7ad48a', '#b58cff', '#ff9f5a', '#4fd1c5'];
+var WORD_COLOR = '#e8483f';   // 글자 풍선 색 (진짜·함정 같은 색)
+var GOOD_RATE = 0.25;         // 교육혁신원 글자 풍선 확률
+var TRAP_RATE = 0.2;          // 함정 글자 풍선 확률 (나머지는 글자 없는 풍선)
+
+function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 
 function spawn() {
-  var gold = Math.random() < 0.12;
+  var r = Math.random();
+  var kind = r < GOOD_RATE ? 'good' : r < GOOD_RATE + TRAP_RATE ? 'trap' : 'plain';
+  var word = kind !== 'plain';
   var el = document.createElement('div');
-  el.className = 'balloon' + (gold ? ' gold' : '');
-  el.textContent = '🎈';
+  el.className = 'balloon' + (word ? ' word' : '');
+  var body = document.createElement('div');
+  body.className = 'body';
+  body.style.setProperty('--c', word ? WORD_COLOR : pick(COLORS));
+  if (word) body.textContent = kind === 'good' ? pick(LETTERS) : pick(TRAPS);
+  var str = document.createElement('div');
+  str.className = 'string';
+  el.appendChild(body); el.appendChild(str);
   var b = {
-    el: el, gold: gold,
-    x: Math.random() * (area.clientWidth - 60),
+    el: el, kind: kind,
+    x: Math.random() * Math.max(0, area.clientWidth - 56),
     y: area.clientHeight + 10,
-    speed: (70 + Math.random() * 60 + elapsed * 2.2) * (gold ? 1.6 : 1) // 시간이 갈수록 빨라짐
+    speed: (110 + Math.random() * 70 + elapsed * 3) * (word ? 1.2 : 1) // 처음부터 빠르고, 시간이 갈수록 더 빨라짐
   };
-  el.addEventListener('pointerdown', function (e) {
+  el.addEventListener('pointerdown', function () {
     if (!YearEndGame.isPlaying() || b.dead) return;
     b.dead = true;
-    var pts = b.gold ? 3 : 1;
-    YearEndGame.addScore(pts);
+    var pts = b.kind === 'good' ? 3 : b.kind === 'trap' ? -3 : 1;
+    YearEndGame.addScore(pts); // 점수가 깎이면 엔진이 '삑' 소리를 냄 (0점 아래로는 안 내려감)
     var p = document.createElement('div');
-    p.className = 'pop'; p.textContent = '+' + pts;
+    p.className = 'pop' + (b.kind === 'good' ? ' big' : b.kind === 'trap' ? ' bad' : '');
+    p.textContent = b.kind === 'good' ? '+3 ' + body.textContent + '!' : b.kind === 'trap' ? '-3 ' + body.textContent + '?' : '+1';
     p.style.left = b.x + 'px'; p.style.top = b.y + 'px';
     area.appendChild(p); setTimeout(function () { p.remove(); }, 600);
     el.remove();
@@ -54,11 +99,11 @@ function loop(t) {
   var dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
   elapsed += dt;
   spawnT -= dt;
-  if (spawnT <= 0) { spawn(); spawnT = Math.max(0.28, 0.8 - elapsed * 0.01); }
+  if (spawnT <= 0) { spawn(); spawnT = Math.max(0.22, 0.62 - elapsed * 0.008); } // 풍선이 더 자주 나옴
   balloons = balloons.filter(function (b) {
     if (b.dead) return false;
     b.y -= b.speed * dt;
-    if (b.y < -70) { b.el.remove(); return false; }
+    if (b.y < -100) { b.el.remove(); return false; }
     b.el.style.transform = 'translate(' + b.x + 'px,' + b.y + 'px)';
     return true;
   });
@@ -67,7 +112,7 @@ function loop(t) {
 
 YearEndGame.init({
   title: '풍선 터뜨리기',
-  howTo: '올라가는 풍선을 터치! 황금 풍선은 3점',
+  howTo: '올라가는 풍선을 터치! 그냥 풍선 +1점 · 교·육·혁·신·원 글자 풍선 +3점 · 다른 글자 풍선은 -3점',
   onStart: function (a) {
     area = a; area.innerHTML = ''; balloons = [];
     elapsed = 0; spawnT = 0; lastT = 0;
