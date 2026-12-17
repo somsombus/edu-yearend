@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>크리스마스 인형뽑기</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  /* ▼ 게임 스타일 — 선택자는 모두 #game-area 로 시작 */
+  #game-area { background: #1d2b4f; }
+  #game-area canvas {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ ("크리스마스 인형뽑기") */
+
+var cv = null, ctx = null, raf = 0, areaEl = null;
+var W = 0, H = 0, dpr = 1;
+var prizes = [], pops = [], flakes = [];
+var state = 'sweep';          // sweep(좌우 이동) → down → grab → up → sweep
+var cx = 0, cy = 0, dir = 1, grabT = 0, held = null;
+var combo = 0, lastT = 0, hintT = 0, flash = 0;
+var beltF = 0, beltDir = 1, beltT = 0;
+var yarT = 0, yarIdx = 0;   // 잡았을 때 뜨는 문구: 남은 시간(초)·종류
+// 인형별 문구 (TYPES 순서와 같음: 눈사람, 선물박스, 트리, 산타, 똥)
+var YAR = [
+  null,                                                         // 눈사람: 문구 없음
+  { text: '야르!', fill: '#f2b705', stroke: '#c8102e' },        // 교육혁신원 선물박스
+  null,                                                         // 트리: 문구 없음
+  null,                                                         // 산타: 문구 없음
+  { text: '뿌지지직!!\n0점이지롱~!', fill: '#a0662b', stroke: '#3b2410' } // 똥 (\n = 줄바꿈)
+];
+function showYar(type) { if (!YAR[type]) return; yarIdx = type; yarT = 1.1; }
+var RAIL_Y = 44, HOME_Y = 76, FLOOR_Y = 0, BOTTOM_Y = 0;
+var EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+var TEXT_FONT = '"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+
+// 인형 종류: 작을수록 뽑기 어렵고 점수가 높음 (단, 교육혁신원 선물박스가 최고 점수)
+var TYPES = [
+  { emoji: '⛄', pts: 1, size: 0.056, w: 0.32 },
+  { emoji: '', giftbox: true, pts: 10, size: 0.052, w: 0.10 },   // 교육혁신원 선물박스: 최고 점수, 가장 드묾
+  { emoji: '🎄', pts: 3, size: 0.046, w: 0.16 },
+  { emoji: '🎅', pts: 5, size: 0.030, w: 0.30 },
+  { emoji: '💩', pts: 0, size: 0.050, w: 0.12, poop: true }   // 뽑으면 점수 0점으로 리셋!
+];
+var POOP = 4;
+var SLOTS = 6;
+
+// 인형 그리기
+function drawPrize(type, x, y, r) {
+  if (TYPES[type].giftbox) { drawGiftBox(x, y, r); return; }
+  ctx.font = Math.round(r * 2) + 'px ' + EMOJI_FONT;
+  ctx.fillText(TYPES[type].emoji, x, y);
+}
+
+// 교육혁신원 선물박스: 빨간 상자 + 금색 리본·매듭 + 흰 글씨 (도형과 글자로만 그림)
+function drawGiftBox(x, y, r) {
+  ctx.save();
+  var gold = '#f2b705';
+  // 상자 몸통
+  ctx.fillStyle = '#c8102e';
+  ctx.fillRect(x - r, y - r * 0.6, r * 2, r * 1.6);
+  // 뚜껑 (조금 더 넓고 진한 빨강)
+  ctx.fillStyle = '#9d0b22';
+  ctx.fillRect(x - r * 1.08, y - r, r * 2.16, r * 0.42);
+  // 금색 테두리
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = Math.max(1.5, r * 0.07);
+  ctx.strokeRect(x - r, y - r * 0.6, r * 2, r * 1.6);
+  ctx.strokeRect(x - r * 1.08, y - r, r * 2.16, r * 0.42);
+  // 뚜껑 위 세로 리본
+  ctx.fillStyle = gold;
+  ctx.fillRect(x - r * 0.18, y - r, r * 0.36, r * 0.42);
+  // 리본 매듭(양쪽 고리 + 가운데 매듭)
+  ctx.lineWidth = Math.max(2, r * 0.13);
+  ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 1.2, r * 0.27, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + r * 0.3, y - r * 1.2, r * 0.27, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y - r * 1.05, r * 0.14, 0, Math.PI * 2); ctx.fill();
+  // 글자
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold ' + Math.max(6, Math.round(r * 0.56)) + 'px ' + TEXT_FONT;
+  ctx.fillText('교육', x, y - r * 0.13);
+  ctx.fillText('혁신원', x, y + r * 0.53);
+  ctx.restore();
+}
+
+// 똥은 화면에 한 개까지만 나오게 함
+function pickType() {
+  var t = rollType();
+  if (t === POOP) {
+    var n = 0;
+    for (var i = 0; i < prizes.length; i++) {
+      if (prizes[i].alive && prizes[i].type === POOP) n++;
+    }
+    if (n >= 1) return rollType(true);
+  }
+  return t;
+}
+
+function rollType(noPoop) {
+  var r = Math.random() * (noPoop ? 1 - TYPES[POOP].w : 1), s = 0;
+  for (var i = 0; i < TYPES.length; i++) {
+    s += TYPES[i].w;
+    if (r < s) return i;
+  }
+  return 0;
+}
+
+function layout() {
+  FLOOR_Y = H * 0.84;
+  BOTTOM_Y = FLOOR_Y - 44;
+  for (var i = 0; i < prizes.length; i++) {
+    var p = prizes[i];
+    p.r = W * TYPES[p.type].size;
+    p.bx = W * (i + 0.5) / SLOTS + p.jit * W;
+    p.y = FLOOR_Y - p.r + 4;
+  }
+  placeX();
+  cx = Math.max(24, Math.min(W - 24, cx));
+}
+
+// 컨베이어 이동량을 반영해 인형 x 위치 계산 (화면 끝을 넘으면 반대쪽에서 나옴)
+function placeX() {
+  for (var i = 0; i < prizes.length; i++) {
+    var x = (prizes[i].bx + beltF * W) % W;
+    if (x < 0) x += W;
+    prizes[i].x = x;
+  }
+}
+
+function sizeCanvas() {
+  W = areaEl.clientWidth; H = areaEl.clientHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  layout();
+}
+
+function level() {
+  var t = YearEndGame.timeLeft();
+  if (typeof t !== 'number' || isNaN(t)) t = 60;
+  return Math.max(0, Math.min(1, 1 - t / 60));
+}
+
+function mult() { return Math.min(4, 1 + Math.floor(combo / 3)); }
+
+function addPop(x, y, text, color) {
+  if (pops.length >= 12) pops.shift();
+  pops.push({ x: x, y: y, t: 0, text: text, color: color });
+}
+
+function onTap() {
+  if (!YearEndGame.isPlaying()) return;
+  if (state !== 'sweep') return;
+  state = 'down';
+  YearEndGame.sound('tick');
+}
+
+function resolveGrab() {
+  var best = null, bestD = 1e9;
+  for (var i = 0; i < prizes.length; i++) {
+    var p = prizes[i];
+    if (!p.alive) continue;
+    var dx = Math.abs(cx - p.x);
+    dx = Math.min(dx, W - dx);
+    if (dx <= p.r * 0.7 && dx < bestD) { best = p; bestD = dx; }
+  }
+  if (best) {
+    held = best;
+    best.alive = false;
+    best.respawn = 0.6;
+    showYar(best.type);   // 인형별 문구 크게 표시
+    if (best.type === POOP) {
+      // 똥: 점수 0점 리셋 + 연속 기록 초기화
+      YearEndGame.setScore(0);
+      combo = 0;
+      flash = 1;
+      YearEndGame.beep([
+        { note: 'A4', to: 'A3', dur: 0.35, type: 'sawtooth', vol: 0.9 },
+        { note: 'E3', to: 'C3', dur: 0.45, type: 'square', vol: 0.8, at: 0.3 }
+      ]);
+      return;
+    }
+    var t = TYPES[best.type];
+    var pts = t.pts * mult();
+    YearEndGame.addScore(pts);
+    if (best.type === 3) {
+      YearEndGame.beep([   // 호! 호! 호! (산타 웃음소리: 휴대폰에서도 들리게 높은 음 + 낮은 음을 겹침)
+        { note: 'E4', to: 'C4', dur: 0.2, type: 'sawtooth', vol: 1, at: 0.10 },
+        { note: 'E3', to: 'C3', dur: 0.2, type: 'square', vol: 0.8, at: 0.10 },
+        { note: 'E4', to: 'C4', dur: 0.2, type: 'sawtooth', vol: 1, at: 0.36 },
+        { note: 'E3', to: 'C3', dur: 0.2, type: 'square', vol: 0.8, at: 0.36 },
+        { note: 'E4', to: 'C4', dur: 0.2, type: 'sawtooth', vol: 1, at: 0.62 },
+        { note: 'E3', to: 'C3', dur: 0.2, type: 'square', vol: 0.8, at: 0.62 }
+      ]);
+    } else if (best.type === 1) {
+      // 교육혁신원 선물박스: 웅장한 팡파르 (도-미-솔 으로 올라간 뒤 큰 화음 + 종소리)
+      YearEndGame.beep([
+        { note: 'C4', dur: 0.14, type: 'sawtooth', vol: 0.9, at: 0.10 },
+        { note: 'E4', dur: 0.14, type: 'sawtooth', vol: 0.9, at: 0.24 },
+        { note: 'G4', dur: 0.14, type: 'sawtooth', vol: 0.9, at: 0.38 },
+        { note: 'C3', dur: 0.9, type: 'square', vol: 0.8, at: 0.52 },
+        { note: 'C4', dur: 0.9, type: 'sawtooth', vol: 0.9, at: 0.52 },
+        { note: 'E4', dur: 0.9, type: 'sawtooth', vol: 0.9, at: 0.52 },
+        { note: 'G4', dur: 0.9, type: 'sawtooth', vol: 0.9, at: 0.52 },
+        { note: 'C6', bell: true, at: 0.52 }
+      ]);
+    }
+    addPop(best.x, best.y - best.r, '+' + pts, best.type === 1 ? '#ffd166' : best.type === 3 ? '#ff7b7b' : '#8ef0a0');
+    combo++;
+  } else {
+    held = null;
+    combo = 0;
+    flash = 1;
+    if (YearEndGame.getScore() > 0) {
+      YearEndGame.addScore(-1);           // 헛손질 감점 (엔진이 '삑' 소리를 냄)
+      addPop(cx, BOTTOM_Y - 20, '-1', '#ff7b7b');
+    } else {
+      YearEndGame.sound('bad');
+    }
+  }
+}
+
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  var dt = Math.max(0, Math.min(0.05, (now - lastT) / 1000));   // 첫 프레임에 음수가 되지 않게
+  lastT = now;
+  if (areaEl.clientWidth !== W || areaEl.clientHeight !== H) sizeCanvas();
+  var d = level();
+  hintT += dt;
+
+  // 컨베이어 바닥: 시간이 갈수록 빨라지고 6초마다 방향이 바뀜
+  beltT += dt;
+  if (beltT >= 6) { beltT = 0; beltDir *= -1; }
+  beltF += beltDir * (0.04 + 0.07 * d) * dt;   // 후반 가속을 줄임
+  beltF -= Math.floor(beltF);
+  placeX();
+
+  // 집게 상태 진행
+  if (state === 'sweep') {
+    var sp = W * (0.62 + 0.4 * d);   // 후반 가속을 줄임
+    cx += dir * sp * dt;
+    if (cx > W - 24) { cx = W - 24; dir = -1; }
+    if (cx < 24) { cx = 24; dir = 1; }
+  } else if (state === 'down') {
+    cy += H * 1.3 * dt;
+    if (cy >= BOTTOM_Y) { cy = BOTTOM_Y; grabT = 0; resolveGrab(); state = 'grab'; }
+  } else if (state === 'grab') {
+    grabT += dt;
+    if (grabT >= 0.25) state = 'up';
+  } else if (state === 'up') {
+    cy -= H * 1.0 * dt;
+    if (cy <= HOME_Y) { cy = HOME_Y; held = null; state = 'sweep'; }
+  }
+  if (state === 'sweep') cy = HOME_Y;
+
+  // 인형 다시 채우기
+  for (var i = 0; i < prizes.length; i++) {
+    var p = prizes[i];
+    if (!p.alive) {
+      p.respawn -= dt;
+      if (p.respawn <= 0) {
+        p.type = pickType();
+        p.jit = (Math.random() - 0.5) * 0.03;
+        p.alive = true;
+        p.scale = 0;
+        layout();
+      }
+    } else if (p.scale < 1) {
+      p.scale = Math.min(1, p.scale + dt * 4);
+    }
+  }
+  for (var j = pops.length - 1; j >= 0; j--) {
+    pops[j].t += dt;
+    if (pops[j].t > 0.7) pops.splice(j, 1);
+  }
+  flash = Math.max(0, flash - dt * 3);
+  for (var f = 0; f < flakes.length; f++) {
+    var fl = flakes[f];
+    fl.y += fl.v * H * dt;
+    fl.x += Math.sin(now / 900 + fl.ph) * 0.15;
+    if (fl.y > FLOOR_Y) { fl.y = -5; fl.x = Math.random() * W; }
+  }
+  yarT = Math.max(0, yarT - dt);
+
+  // ===== 그리기 =====
+  ctx.clearRect(0, 0, W, H);
+  // 눈송이
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  for (var f2 = 0; f2 < flakes.length; f2++) {
+    ctx.beginPath(); ctx.arc(flakes[f2].x, flakes[f2].y, flakes[f2].s, 0, Math.PI * 2); ctx.fill();
+  }
+  // 인형뽑기 기계 유리 테두리
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, RAIL_Y - 14, W - 8, FLOOR_Y - RAIL_Y + 14);
+  // 아래 안내판
+  ctx.fillStyle = '#c8374a';
+  ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
+  ctx.fillStyle = '#a82638';
+  ctx.fillRect(0, FLOOR_Y + 12, W, 6);
+  // 컨베이어 벨트 줄무늬 (움직이는 방향을 보여줌)
+  ctx.fillStyle = '#5c6470';
+  ctx.fillRect(0, FLOOR_Y, W, 12);
+  ctx.strokeStyle = '#2b2f36';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'butt';
+  var gap = 26, off = (beltF * W) % gap;
+  ctx.beginPath();
+  for (var sx = off - gap; sx < W + gap; sx += gap) {
+    ctx.moveTo(sx, FLOOR_Y + 1); ctx.lineTo(sx + 8, FLOOR_Y + 11);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#8d99ae';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(8, RAIL_Y); ctx.lineTo(W - 8, RAIL_Y); ctx.stroke();
+
+  // 조준선
+  if (state === 'sweep') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 7]);
+    ctx.beginPath(); ctx.moveTo(cx, HOME_Y + 40); ctx.lineTo(cx, FLOOR_Y); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 인형
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (var k = 0; k < prizes.length; k++) {
+    var q = prizes[k];
+    if (!q.alive) continue;
+    var rr = q.r * q.scale;
+    drawPrize(q.type, q.x, q.y, rr);
+    if (q.x < q.r * 1.3) drawPrize(q.type, q.x + W, q.y, rr);           // 화면 끝에 걸친 부분
+    else if (q.x > W - q.r * 1.3) drawPrize(q.type, q.x - W, q.y, rr);
+  }
+
+  // 집게
+  var open = state === 'grab' ? 1 - Math.min(1, grabT / 0.25) : (held ? 0 : 1);
+  var ang = 0.25 + 0.55 * open, L = 30;
+  var tipY = cy + 7 + Math.cos(ang) * L;
+  ctx.strokeStyle = '#c9d1dc';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, RAIL_Y); ctx.lineTo(cx, cy); ctx.stroke();
+  if (held) {
+    drawPrize(held.type, cx, tipY + held.r * 0.1, held.r);
+  }
+  ctx.fillStyle = '#e63946';
+  ctx.fillRect(cx - 15, cy - 7, 30, 14);
+  ctx.strokeStyle = '#dfe5ec';
+  ctx.lineWidth = 5;
+  var dx = Math.sin(ang) * L;
+  ctx.beginPath();
+  ctx.moveTo(cx - 10, cy + 7); ctx.lineTo(cx - 10 - dx, tipY); ctx.lineTo(cx - 10 - dx + 8, tipY - 3);
+  ctx.moveTo(cx + 10, cy + 7); ctx.lineTo(cx + 10 + dx, tipY); ctx.lineTo(cx + 10 + dx - 8, tipY - 3);
+  ctx.stroke();
+
+  // 점수 팝업
+  ctx.font = 'bold 26px ' + TEXT_FONT;
+  for (var m = 0; m < pops.length; m++) {
+    var pp = pops[m];
+    ctx.globalAlpha = 1 - pp.t / 0.7;
+    ctx.fillStyle = pp.color;
+    ctx.fillText(pp.text, pp.x, pp.y - pp.t * 60);
+  }
+  ctx.globalAlpha = 1;
+
+  // 안내·연속 표시
+  var panT = FLOOR_Y + 18, panH = H - panT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold ' + Math.round(Math.min(20, W * 0.05)) + 'px ' + TEXT_FONT;
+  ctx.fillText(hintT < 4 ? '움직이는 인형을 미리 노려서 터치!' : '아무 곳이나 터치하면 집게가 내려가요', W / 2, panT + panH * 0.5);
+  if (combo >= 1) {
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 18px ' + TEXT_FONT;
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText('🔥 연속 ' + combo + '  다음 ×' + mult(), 12, 16);
+  }
+  // 잡았을 때 문구: 튀어나오듯 커졌다가 사라짐
+  if (yarT > 0 && YAR[yarIdx]) {
+    var age = 1.1 - yarT;
+    var sc = age < 0.15 ? 0.4 + 0.8 * (age / 0.15) : (age < 0.3 ? 1.2 - (age - 0.15) / 0.15 * 0.2 : 1);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, yarT / 0.3);
+    ctx.translate(W / 2, H * 0.42);
+    ctx.rotate(-0.08);
+    ctx.scale(sc, sc);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var yv = YAR[yarIdx];
+    var fs = Math.min(W * 0.22, 96);
+    ctx.font = '900 ' + Math.round(fs) + 'px ' + TEXT_FONT;
+    var lines = yv.text.split('\n');
+    var tw = 0;
+    for (var li = 0; li < lines.length; li++) tw = Math.max(tw, ctx.measureText(lines[li]).width);
+    if (tw > W * 0.88) {   // 긴 문구는 화면 폭에 맞게 줄임
+      fs = fs * W * 0.88 / tw;
+      ctx.font = '900 ' + Math.round(fs) + 'px ' + TEXT_FONT;
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, fs * 0.11);
+    ctx.strokeStyle = yv.stroke;
+    ctx.fillStyle = yv.fill;
+    for (var lj = 0; lj < lines.length; lj++) {
+      var ly = (lj - (lines.length - 1) / 2) * fs * 1.1;   // 여러 줄이면 가운데 정렬
+      ctx.strokeText(lines[lj], 0, ly);
+      ctx.fillText(lines[lj], 0, ly);
+    }
+    ctx.restore();
+  }
+  if (flash > 0) {
+    ctx.fillStyle = 'rgba(220,30,30,' + (flash * 0.2) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function stopLoop() {
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  if (cv) cv.removeEventListener('pointerdown', onTap);
+}
+
+YearEndGame.init({
+  title: '크리스마스 인형뽑기',
+  howTo: '터치로 집게를 내려요! 💩 뽑으면 최고점! 🎁10 · 🎅5 · 🎄3 · ⛄1점',
+
+  // 시작할 때마다 호출됨: 화면과 상태를 모두 처음으로 되돌림
+  onStart: function (area) {
+    stopLoop();
+    area.innerHTML = '';
+    areaEl = area;
+    cv = document.createElement('canvas');
+    area.appendChild(cv);
+    ctx = cv.getContext('2d');
+
+    prizes = []; pops = []; flakes = [];
+    for (var f = 0; f < 18; f++) {
+      flakes.push({ x: Math.random() * area.clientWidth, y: Math.random() * area.clientHeight * 0.7,
+                    s: 1 + Math.random() * 2, v: 0.03 + Math.random() * 0.05, ph: Math.random() * 6 });
+    }
+    for (var i = 0; i < SLOTS; i++) {
+      prizes.push({ type: pickType(), jit: (Math.random() - 0.5) * 0.03,
+                    alive: true, scale: 1, respawn: 0, x: 0, y: 0, r: 0 });
+    }
+    state = 'sweep'; held = null; dir = 1;
+    beltF = 0; beltDir = 1; beltT = 0;
+    combo = 0; hintT = 0; flash = 0; grabT = 0; yarT = 0; yarIdx = 0;
+    W = area.clientWidth; H = area.clientHeight;
+    cx = W / 2; cy = HOME_Y;
+    sizeCanvas();
+    cx = W / 2;
+    lastT = performance.now();
+
+    cv.addEventListener('pointerdown', onTap);
+    raf = requestAnimationFrame(frame);
+  },
+
+  // 60초 종료: 애니메이션·터치 입력 모두 정지
+  onEnd: function () {
+    stopLoop();
+    pops = [];
+  }
+});
+
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>

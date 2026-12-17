@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>게임 이름</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  /* ▼ 게임 스타일 — 자유롭게 바꾸세요. 단, 선택자는 모두 #game-area 로 시작 (엔진 화면을 건드리지 않게) */
+  #game-area { background: #0b051c; }
+  #game-area .sg-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #game-area .sg-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ */
+(function () {
+  'use strict';
+
+  var GOOD_ITEMS = [
+    { emoji: '💊', label: '비타민', color: '#059669', glow: '#34ffc8', trim: '#e8ff6b', minScale: 0.70, maxScale: 0.96 },
+    { emoji: '🏃', label: '운동', color: '#0891b2', glow: '#38f2ff', trim: '#fef08a', minScale: 0.74, maxScale: 1.00 },
+    { emoji: '😴', label: '숙면', color: '#6d28d9', glow: '#c084fc', trim: '#f5d0fe', minScale: 0.68, maxScale: 0.94 },
+    { emoji: '🧴', label: '선크림', color: '#2563eb', glow: '#60a5fa', trim: '#ccfbf1', minScale: 0.60, maxScale: 0.88 },
+    { emoji: '💧', label: '물마시기', color: '#0284c7', glow: '#22ffd3', trim: '#e0f2fe', minScale: 0.64, maxScale: 0.92 }
+  ];
+
+  // 연막(속임수) 떡국: 한 판(57초)에 정확히 2번 등장
+  var DISGUISED_ITEM = {
+    emoji: '🍲',
+    label: '보양식?',
+    realLabel: '떡국 한그릇',
+    color: '#059669',
+    glow: '#34ffc8',
+    trim: '#e8ff6b',
+    penalty: -5,
+    extraAge: 1,
+    disguised: true
+  };
+
+  var BAD_ITEMS = [
+    { emoji: '🍔', label: '과식', color: '#340b24', glow: '#ff4d94', trim: '#ff2e63', penalty: -6, extraAge: 0, disguised: false },
+    { emoji: '🌙', label: '늦은취침', color: '#2a0930', glow: '#f43f8e', trim: '#ff1e56', penalty: -10, extraAge: 0, disguised: false },
+    { emoji: '🔥', label: '야근', color: '#3a0d19', glow: '#ff7847', trim: '#ff3b5c', penalty: -6, extraAge: 0, disguised: false },
+    { emoji: '🤯', label: '스트레스', color: '#2e0b38', glow: '#e879f9', trim: '#ff2e88', penalty: -8, extraAge: 0, disguised: false },
+    { emoji: '🍺', label: '과음', color: '#3f0722', glow: '#ff4d8d', trim: '#ff1e56', penalty: -10, extraAge: 0, disguised: false }
+  ];
+
+  var canvas = null;
+  var ctx = null;
+  var wrap = null;
+  var rafId = null;
+  var lastTime = 0;
+  var width = 360;
+  var height = 640;
+  var dpr = 1;
+
+  // 입력 상태
+  var pointerActive = false;
+  var startX = 0;
+  var startTime = 0;
+  var swipedThisTouch = false;
+
+  // 게임 상태
+  var santa = null;
+  var currentItem = null;
+  var fallingItem = null;
+  var swipedItems = [];
+  var cutPieces = [];
+  var tower = [];
+  var cameraY = 0;
+  var targetCameraY = 0;
+  var combo = 0;
+  var extraAge = 0;
+  var towerHeightCm = 0;
+  var lastMilestone = 0;
+  var shakeTime = 0;
+  var spawnDelay = 0;
+  var bgTime = 0;
+  var revealMode = false;
+  var revealPlayed = false;
+
+  // 중복·연속 방지 및 보양식(2회) 스케줄 상태
+  var lastItemLabel = '';
+  var consecutiveGood = 0;
+  var consecutiveBad = 0;
+  var disguisedSpawned = 0;
+  var disguisedSchedule = [];
+
+  // 시각 효과
+  var sparkles = [];
+  var particles = [];
+  var popups = [];
+  var fireworksTimer = 0;
+
+  function rand(min, max) {
+    return Math.random() * (max - min) + min;
+  }
+
+  // 점수 → 나이 변환 (대부분 적정 나이~동안이 나오도록 조정, 떡국 +1살 반영)
+  function calcPredictedAge(score) {
+    var s = Math.max(0, score || 0);
+    var age = Math.round(100 - s * 0.34) + extraAge;
+    return Math.max(-99, Math.min(100, age));
+  }
+
+  function getAgeStage(age) {
+    if (age <= -20) return '전생 직전';
+    if (age <= -10) return '초절정 태아';
+    if (age < 0) return '엄마 뱃속';
+    if (age === 0) return '신생아';
+    if (age <= 12) return '어린이';
+    if (age <= 25) return '청춘';
+    if (age <= 40) return '갓생러';
+    if (age <= 60) return '예상 나이';
+    if (age <= 80) return '노화 주의';
+    return '예상 나이';
+  }
+
+  function getAgeComment(age) {
+    if (age <= -20) return '전생으로 회귀 중! 우주 먼지 시절 🌌';
+    if (age <= -10) return '엄마 뱃속 태아보다 더 어려짐! 🧬';
+    if (age < 0) return '엄마 뱃속으로 돌아가는 중! 💗';
+    if (age === 0) return '응애! 방금 태어난 신생아! 🍼';
+    if (age <= 12) return '초등학생 피부 인정! 절대 동안 🎒';
+    if (age <= 25) return '2027년에도 청춘 그 자체! ✨';
+    if (age <= 40) return '관리 좀 하시네요! 갓생 인증 💪';
+    if (age <= 60) return '조금만 더 비타민 챙겨 드세요 😅';
+    if (age <= 80) return '과식·늦은취침 경고등 켜짐! 🚨';
+    return '폭싹 늙으셨습니다... 오늘부터 숙면! 🛌';
+  }
+
+  function getFaceByAge(age) {
+    if (age <= -20) return '✨';
+    if (age <= -10) return '🥚';
+    if (age < 0) return '🤰';
+    if (age === 0) return '👶';
+    if (age <= 12) return '🧒';
+    if (age <= 25) return '😄';
+    if (age <= 40) return '😊';
+    if (age <= 60) return '😅';
+    if (age <= 80) return '😰';
+    return '👴';
+  }
+
+  function resize() {
+    if (!canvas || !wrap) return;
+    width = Math.max(240, wrap.clientWidth);
+    height = Math.max(320, wrap.clientHeight);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function initSparkles() {
+    sparkles = [];
+    for (var i = 0; i < 24; i++) {
+      sparkles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: rand(3, 8),
+        vy: rand(12, 34),
+        vx: rand(-8, 8),
+        phase: rand(0, Math.PI * 2),
+        color: i % 3 === 0 ? '#22ffd3' : (i % 3 === 1 ? '#ff70c8' : '#e8ff6b')
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color, size) {
+    if (popups.length >= 10) popups.shift();
+    popups.push({
+      x: x,
+      y: y,
+      text: text,
+      color: color || '#fff',
+      size: size || 21,
+      life: 1.0,
+      maxLife: 1.0
+    });
+  }
+
+  function addBurst(x, y, color, count) {
+    var n = Math.min(count || 10, 14);
+    for (var i = 0; i < n; i++) {
+      if (particles.length >= 44) particles.shift();
+      var ang = Math.random() * Math.PI * 2;
+      var spd = rand(80, 220);
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45,
+        r: rand(2.5, 4.8),
+        color: color,
+        life: rand(0.35, 0.68),
+        maxLife: 0.68
+      });
+    }
+  }
+
+  function getPlayProgress() {
+    var left = YearEndGame.timeLeft();
+    if (typeof left !== 'number' || isNaN(left)) left = 60;
+    var elapsed = Math.max(0, 60 - left);
+    return Math.max(0, Math.min(1, elapsed / 57));
+  }
+
+  function getBlockHeight() {
+    return Math.round(Math.max(40, Math.min(50, height * 0.072)));
+  }
+
+  // 처음 시작할 때 판을 넓고 길게!
+  function getBaseWidth() {
+    return Math.round(Math.max(204, Math.min(268, width * 0.72)));
+  }
+
+  // 내려오는 아이템 기준 너비
+  function getItemRefWidth() {
+    return Math.round(Math.max(134, Math.min(184, width * 0.50)));
+  }
+
+  function spawnItem() {
+    var left = YearEndGame.timeLeft();
+    if (typeof left !== 'number' || isNaN(left)) left = 60;
+    var elapsed = Math.max(0, 60 - left);
+    var refW = getItemRefWidth();
+
+    // 보양식?(떡국)을 한 판에 정확히 2번 등장
+    if (disguisedSpawned < disguisedSchedule.length && elapsed >= disguisedSchedule[disguisedSpawned]) {
+      disguisedSpawned += 1;
+      var boxWDis = Math.round(Math.max(76, Math.min(refW * 1.0, refW * rand(0.68, 0.90))));
+      currentItem = {
+        isBad: true,
+        disguised: true,
+        emoji: DISGUISED_ITEM.emoji,
+        label: DISGUISED_ITEM.label,
+        realLabel: DISGUISED_ITEM.realLabel,
+        color: DISGUISED_ITEM.color,
+        glow: DISGUISED_ITEM.glow,
+        trim: DISGUISED_ITEM.trim,
+        penalty: DISGUISED_ITEM.penalty,
+        extraAge: DISGUISED_ITEM.extraAge,
+        w: boxWDis,
+        h: getBlockHeight()
+      };
+      lastItemLabel = DISGUISED_ITEM.label;
+      consecutiveBad += 1;
+      consecutiveGood = 0;
+      return;
+    }
+
+    var p = getPlayProgress();
+    var badChance = 0.34 + p * 0.12;
+    var isBad = Math.random() < badChance;
+
+    if (consecutiveGood >= 3) {
+      isBad = true;
+    } else if (consecutiveBad >= 2) {
+      isBad = false;
+    }
+
+    if (isBad) {
+      consecutiveBad += 1;
+      consecutiveGood = 0;
+    } else {
+      consecutiveGood += 1;
+      consecutiveBad = 0;
+    }
+
+    var list = isBad ? BAD_ITEMS : GOOD_ITEMS;
+    var candidates = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].label !== lastItemLabel) {
+        candidates.push(list[i]);
+      }
+    }
+    if (candidates.length === 0) candidates = list;
+    var picked = candidates[Math.floor(Math.random() * candidates.length)];
+    lastItemLabel = picked.label;
+
+    var boxW;
+    if (isBad) {
+      boxW = Math.round(Math.max(110, refW * 0.74));
+    } else {
+      var scale = rand(picked.minScale, picked.maxScale);
+      boxW = Math.round(Math.max(76, Math.min(refW * 1.0, refW * scale)));
+    }
+
+    currentItem = {
+      isBad: isBad,
+      disguised: false,
+      emoji: picked.emoji,
+      label: picked.label,
+      realLabel: picked.realLabel || picked.label,
+      color: picked.color,
+      glow: picked.glow,
+      trim: picked.trim,
+      penalty: picked.penalty || -6,
+      extraAge: picked.extraAge || 0,
+      w: boxW,
+      h: getBlockHeight()
+    };
+  }
+
+  function resetGameState() {
+    var bh = getBlockHeight();
+    var bw = getBaseWidth();
+    var baseY = height - 80;
+
+    santa = {
+      x: width * 0.5,
+      y: Math.max(58, height * 0.115),
+      dir: Math.random() < 0.5 ? 1 : -1,
+      bob: 0
+    };
+
+    tower = [
+      {
+        x: width * 0.5,
+        y: baseY,
+        w: bw,
+        h: bh + 8,
+        color: '#5b21b6',
+        glow: '#22ffd3',
+        trim: '#e8ff6b',
+        emoji: '🧬',
+        label: '동안 시작',
+        isBase: true
+      }
+    ];
+
+    fallingItem = null;
+    swipedItems = [];
+    cutPieces = [];
+    cameraY = 0;
+    targetCameraY = 0;
+    combo = 0;
+    extraAge = 0;
+    towerHeightCm = 0;
+    lastMilestone = 0;
+    shakeTime = 0;
+    spawnDelay = 0;
+    bgTime = 0;
+    revealMode = false;
+    revealPlayed = false;
+    lastItemLabel = '';
+    consecutiveGood = 0;
+    consecutiveBad = 0;
+    disguisedSpawned = 0;
+    disguisedSchedule = [rand(12, 23), rand(33, 47)];
+    particles = [];
+    popups = [];
+    fireworksTimer = 0;
+
+    initSparkles();
+    spawnItem();
+  }
+
+  function updateCameraTarget() {
+    var topBlock = tower[tower.length - 1];
+    var desiredTopScreenY = height * 0.62;
+    var diff = desiredTopScreenY - topBlock.y;
+    targetCameraY = Math.max(0, diff);
+  }
+
+  function playBeepPerfect() {
+    var notes = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6'];
+    var idx = Math.min(notes.length - 1, Math.max(0, combo - 1));
+    YearEndGame.beep([
+      { note: notes[idx], dur: 0.09, vol: 0.55 },
+      { note: 'C6', at: 0.07, dur: 0.18, bell: true, vol: 0.45 }
+    ]);
+  }
+
+  function playBeepMilestone() {
+    YearEndGame.beep([
+      { note: 'C5', dur: 0.09, vol: 0.6 },
+      { note: 'E5', at: 0.08, dur: 0.09, vol: 0.6 },
+      { note: 'G5', at: 0.16, dur: 0.09, vol: 0.6 },
+      { note: 'C6', at: 0.24, dur: 0.28, bell: true, vol: 0.65 }
+    ]);
+  }
+
+  function playBeepReveal() {
+    YearEndGame.beep([
+      { note: 'G5', dur: 0.1, vol: 0.55 },
+      { note: 'B5', at: 0.1, dur: 0.1, vol: 0.55 },
+      { note: 'D6', at: 0.2, dur: 0.14, vol: 0.6 },
+      { note: 'G6', at: 0.34, dur: 0.32, bell: true, vol: 0.65 }
+    ]);
+  }
+
+  function playBeepGood() {
+    YearEndGame.beep({ note: 'G5', dur: 0.1, type: 'triangle', vol: 0.45 });
+  }
+
+  function playBeepSwipe() {
+    YearEndGame.beep({ note: 'E5', to: 'C6', dur: 0.12, type: 'sine', vol: 0.5 });
+  }
+
+  function playBeepBad(isBig) {
+    if (isBig) {
+      YearEndGame.beep([
+        { note: 'C5', to: 'C3', dur: 0.35, type: 'sawtooth', vol: 0.45 },
+        { note: 'G4', to: 'G3', at: 0.1, dur: 0.35, type: 'square', vol: 0.3 }
+      ]);
+    } else {
+      YearEndGame.beep({ note: 'A4', to: 'D3', dur: 0.28, type: 'sawtooth', vol: 0.35 });
+    }
+  }
+
+  function playBeepMiss() {
+    YearEndGame.beep({ note: 'E4', to: 'B3', dur: 0.16, type: 'triangle', vol: 0.35 });
+  }
+
+  function triggerDrop() {
+    if (revealMode || !currentItem || fallingItem) return;
+    fallingItem = {
+      isBad: currentItem.isBad,
+      disguised: currentItem.disguised,
+      emoji: currentItem.emoji,
+      label: currentItem.label,
+      realLabel: currentItem.realLabel,
+      color: currentItem.color,
+      glow: currentItem.glow,
+      trim: currentItem.trim,
+      penalty: currentItem.penalty,
+      extraAge: currentItem.extraAge,
+      w: currentItem.w,
+      h: currentItem.h,
+      x: santa.x,
+      y: santa.y + 72 - cameraY,
+      vy: 200
+    };
+    currentItem = null;
+  }
+
+  function triggerSwipe(dir) {
+    if (revealMode || !currentItem || fallingItem) return;
+    var item = currentItem;
+    currentItem = null;
+
+    var sx = santa.x;
+    var sy = santa.y + 72;
+
+    swipedItems.push({
+      emoji: item.emoji,
+      label: item.label,
+      color: item.color,
+      glow: item.glow,
+      trim: item.trim,
+      w: item.w,
+      h: item.h,
+      x: sx,
+      y: sy,
+      vx: dir * (560 + rand(0, 120)),
+      vy: -140,
+      rot: 0,
+      vrot: dir * 9,
+      life: 0.65,
+      isBad: item.isBad && !item.disguised
+    });
+
+    if (item.isBad) {
+      combo += 1;
+      var bonus = combo >= 3 ? Math.min(combo, 4) : 0;
+      var pts = item.disguised ? 10 : (5 + bonus);
+      YearEndGame.addScore(pts);
+      playBeepSwipe();
+      addBurst(sx, sy, '#22ffd3', 10);
+      if (item.disguised) {
+        addPopup(sx, sy - 10, '떡국 간파! +' + pts, '#e8ff6b', 22);
+      } else {
+        addPopup(sx, sy - 10, '노화 컷! +' + pts, '#22ffd3', 22);
+      }
+    } else {
+      combo = 0;
+      playBeepMiss();
+      addPopup(sx, sy - 10, '동안템 놓침!', '#e8ff6b', 19);
+    }
+
+    spawnDelay = 0.09;
+  }
+
+  function addCutPiece(x, y, w, h, color, dir) {
+    if (w < 4) return;
+    if (cutPieces.length >= 10) cutPieces.shift();
+    cutPieces.push({
+      x: x,
+      y: y,
+      w: w,
+      h: h,
+      color: color,
+      vx: dir * rand(70, 140),
+      vy: rand(-90, -20),
+      rot: 0,
+      vrot: dir * rand(2.5, 5.5),
+      life: 0.75,
+      maxLife: 0.75
+    });
+  }
+
+  function checkHeightBonus(screenY) {
+    towerHeightCm += 2;
+    var milestone = Math.floor(towerHeightCm / 10);
+    if (milestone > lastMilestone) {
+      lastMilestone = milestone;
+      var cm = milestone * 10;
+      YearEndGame.addScore(12);
+      playBeepMilestone();
+      addBurst(width * 0.5, Math.max(120, screenY - 30), '#e8ff6b', 14);
+      addPopup(width * 0.5, Math.max(140, screenY - 56), '🎉 ' + cm + 'cm 달성! +12', '#e8ff6b', 26);
+    }
+  }
+
+  function resolveLanding(item) {
+    var topBlock = tower[tower.length - 1];
+    var screenY = item.y + cameraY;
+
+    if (item.isBad) {
+      combo = 0;
+      var penalty = item.penalty !== undefined ? item.penalty : -6;
+      var isBig = penalty <= -10 || item.disguised;
+      shakeTime = isBig ? 0.45 : 0.30;
+      YearEndGame.addScore(penalty);
+      playBeepBad(isBig);
+      addBurst(item.x, screenY, '#ff4d94', isBig ? 14 : 10);
+
+      if (item.disguised) {
+        extraAge += item.extraAge || 1;
+        addPopup(item.x, screenY - 22, '속았다! ' + item.realLabel + ' +' + item.extraAge + '살 ' + penalty, '#ff70a6', 22);
+      } else if (item.extraAge > 0) {
+        extraAge += item.extraAge;
+        addPopup(item.x, screenY - 20, item.realLabel + '! +' + item.extraAge + '살 ' + penalty, '#ff70a6', 23);
+      } else {
+        addPopup(item.x, screenY - 20, '폭싹! ' + item.label + ' ' + penalty, '#ff70a6', isBig ? 24 : 21);
+      }
+
+      spawnDelay = 0.14;
+      return;
+    }
+
+    var itemLeft = item.x - item.w * 0.5;
+    var itemRight = item.x + item.w * 0.5;
+    var topLeft = topBlock.x - topBlock.w * 0.5;
+    var topRight = topBlock.x + topBlock.w * 0.5;
+    var overlapLeft = Math.max(itemLeft, topLeft);
+    var overlapRight = Math.min(itemRight, topRight);
+    var overlap = overlapRight - overlapLeft;
+    var dx = Math.abs(item.x - topBlock.x);
+    var perfectRange = Math.max(13, Math.min(item.w, topBlock.w) * 0.15);
+
+    if (overlap <= 12) {
+      combo = 0;
+      playBeepMiss();
+      addCutPiece(item.x, item.y, item.w, item.h, item.color, item.x >= topBlock.x ? 1 : -1);
+      addPopup(item.x, screenY - 16, '빗나감!', '#cbd5e1', 20);
+      spawnDelay = 0.11;
+      return;
+    }
+
+    if (dx <= perfectRange) {
+      combo += 1;
+      tower.push({
+        x: topBlock.x,
+        y: topBlock.y - item.h,
+        w: Math.max(48, Math.round(item.w)),
+        h: item.h,
+        color: item.color,
+        glow: item.glow,
+        trim: item.trim,
+        emoji: item.emoji,
+        label: item.label,
+        isBase: false
+      });
+      var bonus = Math.min(combo, 5) * 2;
+      var pts = 10 + bonus;
+      YearEndGame.addScore(pts);
+      playBeepPerfect();
+      addBurst(topBlock.x, screenY, '#e8ff6b', 14);
+      addPopup(
+        topBlock.x,
+        screenY - 22,
+        '✨ 퍼펙트! ' + (combo >= 2 ? combo + '콤보 ' : '') + '+' + pts,
+        '#e8ff6b',
+        23
+      );
+    } else {
+      combo = 0;
+      var keptW = Math.round(overlap);
+      var keptX = (overlapLeft + overlapRight) * 0.5;
+
+      if (itemLeft < topLeft) {
+        var lw = topLeft - itemLeft;
+        addCutPiece(itemLeft + lw * 0.5, item.y, lw, item.h, item.color, -1);
+      }
+      if (itemRight > topRight) {
+        var rw = itemRight - topRight;
+        addCutPiece(topRight + rw * 0.5, item.y, rw, item.h, item.color, 1);
+      }
+
+      if (keptW < 30) keptW = 30;
+
+      tower.push({
+        x: keptX,
+        y: topBlock.y - item.h,
+        w: keptW,
+        h: item.h,
+        color: item.color,
+        glow: item.glow,
+        trim: item.trim,
+        emoji: item.emoji,
+        label: item.label,
+        isBase: false
+      });
+      YearEndGame.addScore(5);
+      playBeepGood();
+      addBurst(keptX, screenY, item.glow, 8);
+      addPopup(keptX, screenY - 16, '쌓기 +5', '#67ffe0', 20);
+    }
+
+    checkHeightBonus(screenY);
+
+    if (tower.length > 26) {
+      tower.splice(1, 1);
+      for (var i = 1; i < tower.length; i++) {
+        tower[i].y += item.h;
+      }
+      cameraY = Math.max(0, cameraY - item.h);
+    }
+
+    updateCameraTarget();
+    spawnDelay = 0.08;
+  }
+
+  function update(dt) {
+    bgTime += dt;
+    var left = YearEndGame.timeLeft();
+    if (typeof left !== 'number' || isNaN(left)) left = 60;
+
+    // 실제 게임은 57초! 마지막 3초 동안 결과 나이 공개 화면 표시
+    if (left <= 3) {
+      if (!revealMode) {
+        revealMode = true;
+        pointerActive = false;
+        currentItem = null;
+        fallingItem = null;
+        if (!revealPlayed) {
+          revealPlayed = true;
+          playBeepReveal();
+          addBurst(width * 0.5, height * 0.36, '#e8ff6b', 14);
+        }
+      }
+
+      fireworksTimer -= dt;
+      if (fireworksTimer <= 0) {
+        fireworksTimer = 0.55;
+        var fColors = ['#22ffd3', '#ff70c8', '#e8ff6b', '#a78bfa'];
+        addBurst(
+          rand(width * 0.18, width * 0.82),
+          rand(height * 0.16, height * 0.38),
+          fColors[Math.floor(Math.random() * fColors.length)],
+          12
+        );
+      }
+
+      for (var pk = particles.length - 1; pk >= 0; pk--) {
+        var ppt = particles[pk];
+        ppt.x += ppt.vx * dt;
+        ppt.y += ppt.vy * dt;
+        ppt.vy += 260 * dt;
+        ppt.life -= dt;
+        if (ppt.life <= 0) particles.splice(pk, 1);
+      }
+      return;
+    }
+
+    var p = getPlayProgress();
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // 산타 이동 (여유 있는 난이도)
+    var speed = (width * 0.44) + p * (width * 0.36);
+    var margin = Math.max(50, width * 0.12);
+    santa.x += santa.dir * speed * dt;
+    santa.bob += dt * 4.5;
+    if (santa.x < margin) {
+      santa.x = margin;
+      santa.dir = 1;
+    } else if (santa.x > width - margin) {
+      santa.x = width - margin;
+      santa.dir = -1;
+    }
+
+    if (!currentItem && !fallingItem) {
+      spawnDelay -= dt;
+      if (spawnDelay <= 0) {
+        spawnItem();
+      }
+    }
+
+    if (fallingItem) {
+      fallingItem.vy += 2100 * dt;
+      fallingItem.y += fallingItem.vy * dt;
+      var topBlock = tower[tower.length - 1];
+      var targetY = topBlock.y - fallingItem.h * 0.5;
+      if (fallingItem.y >= targetY) {
+        fallingItem.y = targetY;
+        var landed = fallingItem;
+        fallingItem = null;
+        resolveLanding(landed);
+      }
+    }
+
+    for (var i = swipedItems.length - 1; i >= 0; i--) {
+      var si = swipedItems[i];
+      si.x += si.vx * dt;
+      si.y += si.vy * dt;
+      si.vy += 520 * dt;
+      si.rot += si.vrot * dt;
+      si.life -= dt;
+      if (si.life <= 0) {
+        swipedItems.splice(i, 1);
+      }
+    }
+
+    for (var c = cutPieces.length - 1; c >= 0; c--) {
+      var cp = cutPieces[c];
+      cp.x += cp.vx * dt;
+      cp.y += cp.vy * dt;
+      cp.vy += 900 * dt;
+      cp.rot += cp.vrot * dt;
+      cp.life -= dt;
+      if (cp.life <= 0) cutPieces.splice(c, 1);
+    }
+
+    cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 7);
+
+    for (var s = 0; s < sparkles.length; s++) {
+      var sp = sparkles[s];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.phase += dt * 3.0;
+      if (sp.y > height + 10) {
+        sp.y = -10;
+        sp.x = Math.random() * width;
+      }
+      if (sp.x < -10) sp.x = width + 10;
+      if (sp.x > width + 10) sp.x = -10;
+    }
+
+    for (var k = particles.length - 1; k >= 0; k--) {
+      var pt = particles[k];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 280 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(k, 1);
+    }
+
+    for (var m = popups.length - 1; m >= 0; m--) {
+      var pp = popups[m];
+      pp.y -= 48 * dt;
+      pp.life -= dt;
+      if (pp.life <= 0) popups.splice(m, 1);
+    }
+  }
+
+  function drawRoundedRect(x, y, w, h, r) {
+    var rad = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function drawSparkle(cx, cy, size, color, alpha) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -size);
+    ctx.quadraticCurveTo(0, 0, size, 0);
+    ctx.quadraticCurveTo(0, 0, 0, size);
+    ctx.quadraticCurveTo(0, 0, -size, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -size);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStrokedText(text, x, y, font, fill, stroke, lineW) {
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = lineW || 4;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = stroke || 'rgba(11, 5, 28, 0.92)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = fill || '#ffffff';
+    ctx.fillText(text, x, y);
+  }
+
+  function drawTrendyBackground(isFinale) {
+    var grad = ctx.createLinearGradient(0, 0, width, height);
+    if (isFinale) {
+      grad.addColorStop(0, '#1e0638');
+      grad.addColorStop(0.5, '#3b0b66');
+      grad.addColorStop(1, '#58125c');
+    } else {
+      grad.addColorStop(0, '#0a041a');
+      grad.addColorStop(0.5, '#190a3b');
+      grad.addColorStop(1, '#261052');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    var ax1 = width * 0.18 + Math.sin(bgTime * 0.55) * 32;
+    var ay1 = height * 0.20 + Math.cos(bgTime * 0.45) * 24;
+    var g1 = ctx.createRadialGradient(ax1, ay1, 10, ax1, ay1, width * 0.68);
+    g1.addColorStop(0, isFinale ? 'rgba(255, 85, 175, 0.34)' : 'rgba(34, 255, 211, 0.22)');
+    g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, width, height);
+
+    var ax2 = width * 0.84 + Math.cos(bgTime * 0.48) * 30;
+    var ay2 = height * 0.56 + Math.sin(bgTime * 0.38) * 28;
+    var g2 = ctx.createRadialGradient(ax2, ay2, 10, ax2, ay2, width * 0.72);
+    g2.addColorStop(0, isFinale ? 'rgba(232, 255, 107, 0.24)' : 'rgba(255, 78, 205, 0.26)');
+    g2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(width * 0.5, height * 0.44);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, width * 0.38, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = isFinale ? 'rgba(232, 255, 107, 0.14)' : 'rgba(34, 255, 211, 0.10)';
+    ctx.setLineDash([8, 12]);
+    ctx.rotate(bgTime * 0.18);
+    ctx.beginPath();
+    ctx.arc(0, 0, width * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    var horizonY = height * 0.66;
+    ctx.save();
+    ctx.strokeStyle = isFinale ? 'rgba(255, 112, 200, 0.16)' : 'rgba(34, 255, 211, 0.11)';
+    ctx.lineWidth = 1;
+    for (var i = 0; i < 7; i++) {
+      var t = i / 6;
+      var gy = horizonY + t * t * (height - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(width, gy);
+      ctx.stroke();
+    }
+    for (var j = -4; j <= 4; j++) {
+      var topX = width * 0.5 + j * (width * 0.08);
+      var botX = width * 0.5 + j * (width * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(topX, horizonY);
+      ctx.lineTo(botX, height);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    for (var s = 0; s < sparkles.length; s++) {
+      var sp = sparkles[s];
+      var tw = 0.35 + 0.65 * Math.abs(Math.sin(sp.phase));
+      drawSparkle(sp.x, sp.y, sp.size * (0.7 + tw * 0.4), sp.color, tw * 0.72);
+    }
+  }
+
+  function drawBox(cx, cy, w, h, color, trim, emoji, label, showBadStyle, glow) {
+    var x = cx - w * 0.5;
+    var y = cy - h * 0.5;
+
+    ctx.fillStyle = color;
+    drawRoundedRect(x, y, w, h, 11);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    drawRoundedRect(x + 2, y + 2, Math.max(4, w - 4), Math.max(4, h * 0.42), 9);
+    ctx.fill();
+
+    ctx.strokeStyle = showBadStyle ? '#ff2e63' : (glow || trim);
+    ctx.lineWidth = showBadStyle ? 3 : 2.3;
+    if (showBadStyle) ctx.setLineDash([6, 4]);
+    drawRoundedRect(x, y, w, h, 11);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var emojiSize = Math.max(24, Math.min(32, Math.floor(h * 0.68)));
+    if (w >= 112) {
+      ctx.font = emojiSize + 'px sans-serif';
+      ctx.fillText(emoji, cx - Math.min(46, w * 0.22), cy + 1);
+      drawStrokedText(label, cx + Math.min(24, w * 0.11), cy + 1, 'bold 16px sans-serif', '#ffffff', 'rgba(11,5,28,0.85)', 4);
+    } else if (w >= 64) {
+      ctx.font = Math.max(22, Math.min(28, Math.floor(h * 0.6))) + 'px sans-serif';
+      ctx.fillText(emoji, cx, cy - 6);
+      drawStrokedText(label, cx, cy + 15, 'bold 13px sans-serif', showBadStyle ? '#ffbad2' : '#e8ff6b', 'rgba(11,5,28,0.9)', 3.5);
+    } else {
+      ctx.font = '22px sans-serif';
+      ctx.fillText(emoji, cx, cy + 1);
+    }
+  }
+
+  function drawHeldItem(cx, cy, item) {
+    var showBadStyle = item.isBad && !item.disguised;
+    var cardW = Math.max(92, Math.min(148, item.w));
+    var cardH = 68;
+    var x = cx - cardW * 0.5;
+    var y = cy - cardH * 0.5;
+
+    ctx.fillStyle = showBadStyle ? 'rgba(255, 46, 136, 0.34)' : 'rgba(34, 255, 211, 0.28)';
+    drawRoundedRect(x - 8, y - 8, cardW + 16, cardH + 16, 19);
+    ctx.fill();
+
+    ctx.fillStyle = item.color;
+    drawRoundedRect(x, y, cardW, cardH, 15);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
+    drawRoundedRect(x + 3, y + 3, cardW - 6, cardH * 0.42, 12);
+    ctx.fill();
+
+    ctx.strokeStyle = showBadStyle ? '#ff2e63' : '#e8ff6b';
+    ctx.lineWidth = showBadStyle ? 3.8 : 3.2;
+    if (showBadStyle) ctx.setLineDash([7, 4]);
+    drawRoundedRect(x, y, cardW, cardH, 15);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    var badgeText = showBadStyle ? '노화 컷!' : '+동안!';
+    var badgeColor = showBadStyle ? '#ff2e63' : '#00d9a6';
+    var badgeW = 76;
+    var badgeH = 22;
+    ctx.fillStyle = badgeColor;
+    drawRoundedRect(cx - badgeW * 0.5, y - 14, badgeW, badgeH, 11);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = showBadStyle ? '#ffffff' : '#0b051c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeText, cx, y - 3);
+
+    ctx.font = '48px sans-serif';
+    ctx.fillText(item.emoji, cx, cy + 6);
+
+    drawStrokedText(
+      item.label,
+      cx,
+      y + cardH + 15,
+      'bold 20px sans-serif',
+      showBadStyle ? '#ffbad2' : '#e8ff6b',
+      'rgba(11,5,28,0.95)',
+      5
+    );
+  }
+
+  function renderRevealScreen(left) {
+    var score = YearEndGame.getScore();
+    var age = calcPredictedAge(score);
+    var face = getFaceByAge(age);
+    var stage = getAgeStage(age);
+    var comment = getAgeComment(age);
+    var remain = Math.max(1, Math.ceil(left));
+
+    drawTrendyBackground(true);
+
+    for (var k = 0; k < particles.length; k++) {
+      var pt = particles[k];
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    var cardW = Math.min(width - 36, 326);
+    var cardH = 336;
+    var cx = width * 0.5;
+    var cy = height * 0.47;
+    var x = cx - cardW * 0.5;
+    var y = cy - cardH * 0.5;
+
+    ctx.fillStyle = 'rgba(20, 8, 46, 0.84)';
+    drawRoundedRect(x, y, cardW, cardH, 26);
+    ctx.fill();
+    ctx.strokeStyle = age < 0 ? '#22ffd3' : '#ff70c8';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    ctx.fillStyle = age < 0 ? '#22ffd3' : '#e8ff6b';
+    drawRoundedRect(cx - 72, y - 14, 144, 26, 13);
+    ctx.fill();
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = '#0b051c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✦ 2027 BIO-AGE REPORT', cx, y - 1);
+
+    drawStrokedText('2027년 내 나이는?', cx, y + 48, 'bold 24px sans-serif', '#f8fafc', 'rgba(0,0,0,0.7)', 4);
+
+    ctx.font = '74px sans-serif';
+    ctx.fillText(face, cx, y + 120);
+
+    drawStrokedText(
+      age + '살!',
+      cx,
+      y + 190,
+      'bold 56px sans-serif',
+      age < 0 ? '#22ffd3' : '#e8ff6b',
+      'rgba(11,5,28,0.88)',
+      6
+    );
+
+    if (age <= 0) {
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillStyle = '#ff9bd5';
+      ctx.fillText('[ ' + stage + ' 단계 돌파! ]', cx, y + 230);
+    }
+
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(comment, cx, y + 262);
+
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillStyle = '#22ffd3';
+    ctx.fillText(remain + '초 뒤 최종 점수가 표시됩니다', cx, y + 300);
+  }
+
+  function render() {
+    var left = YearEndGame.timeLeft();
+    if (typeof left !== 'number' || isNaN(left)) left = 60;
+
+    if (revealMode || left <= 3) {
+      renderRevealScreen(left);
+      return;
+    }
+
+    var isFinale = left <= 13;
+    var currentScore = YearEndGame.getScore();
+    var liveAge = calcPredictedAge(currentScore);
+    var liveFace = getFaceByAge(liveAge);
+    var liveStage = getAgeStage(liveAge);
+
+    drawTrendyBackground(isFinale);
+
+    var sx = 0;
+    var sy = 0;
+    if (shakeTime > 0) {
+      sx = rand(-7, 7);
+      sy = rand(-5, 5);
+    }
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    var floorY = height - 48 + cameraY;
+    var fGrad = ctx.createLinearGradient(0, floorY, 0, floorY + 60);
+    fGrad.addColorStop(0, 'rgba(255, 78, 205, 0.30)');
+    fGrad.addColorStop(1, 'rgba(11, 5, 28, 0.96)');
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(-12, floorY, width + 24, 90);
+    var lineGrad = ctx.createLinearGradient(0, floorY, width, floorY);
+    lineGrad.addColorStop(0, '#22ffd3');
+    lineGrad.addColorStop(0.5, '#ff70c8');
+    lineGrad.addColorStop(1, '#e8ff6b');
+    ctx.fillStyle = lineGrad;
+    ctx.fillRect(-12, floorY, width + 24, 3);
+
+    for (var i = 0; i < tower.length; i++) {
+      var b = tower[i];
+      var by = b.y + cameraY;
+      if (by > height + 60 || by < -60) continue;
+      drawBox(b.x, by, b.w, b.h, b.color, b.trim, b.emoji, b.label, false, b.glow);
+    }
+
+    var topBlock = tower[tower.length - 1];
+    ctx.strokeStyle = 'rgba(232, 255, 107, 0.28)';
+    ctx.setLineDash([5, 7]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(topBlock.x, santa.y + 106);
+    ctx.lineTo(topBlock.x, topBlock.y + cameraY - topBlock.h * 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    var bobY = Math.sin(santa.bob) * 4;
+    ctx.save();
+    ctx.translate(santa.x, santa.y + bobY);
+    if (santa.dir > 0) {
+      ctx.scale(-1, 1);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '42px sans-serif';
+    ctx.fillText('🎅', 0, 0);
+    ctx.restore();
+
+    if (currentItem) {
+      var iy = santa.y + bobY + 66;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(santa.x, santa.y + bobY + 14);
+      ctx.lineTo(santa.x, iy - 34);
+      ctx.stroke();
+
+      drawHeldItem(santa.x, iy, currentItem);
+
+      if (currentItem.isBad && !currentItem.disguised) {
+        drawStrokedText('◀ 옆으로 스와이프! ▶', santa.x, iy + 70, 'bold 14px sans-serif', '#ff9bd5', 'rgba(11,5,28,0.92)', 4);
+      }
+    }
+
+    if (fallingItem) {
+      drawBox(
+        fallingItem.x,
+        fallingItem.y + cameraY,
+        fallingItem.w,
+        fallingItem.h,
+        fallingItem.color,
+        fallingItem.trim,
+        fallingItem.emoji,
+        fallingItem.label,
+        fallingItem.isBad && !fallingItem.disguised,
+        fallingItem.glow
+      );
+    }
+
+    for (var c = 0; c < cutPieces.length; c++) {
+      var cp = cutPieces[c];
+      ctx.save();
+      ctx.translate(cp.x, cp.y + cameraY);
+      ctx.rotate(cp.rot);
+      ctx.globalAlpha = Math.max(0, cp.life / cp.maxLife);
+      ctx.fillStyle = cp.color;
+      drawRoundedRect(-cp.w * 0.5, -cp.h * 0.5, cp.w, cp.h, 6);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (var j = 0; j < swipedItems.length; j++) {
+      var si = swipedItems[j];
+      ctx.save();
+      ctx.translate(si.x, si.y);
+      ctx.rotate(si.rot);
+      ctx.globalAlpha = Math.max(0, si.life / 0.65);
+      drawBox(0, 0, si.w, si.h, si.color, si.trim, si.emoji, si.label, si.isBad, si.glow);
+      ctx.restore();
+    }
+
+    for (var k = 0; k < particles.length; k++) {
+      var pt = particles[k];
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (var m = 0; m < popups.length; m++) {
+      var pp = popups[m];
+      ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+      drawStrokedText(pp.text, pp.x, pp.y, 'bold ' + pp.size + 'px sans-serif', pp.color, 'rgba(11,5,28,0.92)', 4);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // 좌측 상단 플레이 시간 안내 (실제 플레이 57초 기준)
+    var playLeft = Math.max(0, Math.ceil(left - 3));
+    ctx.fillStyle = 'rgba(20, 8, 46, 0.72)';
+    drawRoundedRect(12, 12, 92, 34, 17);
+    ctx.fill();
+    ctx.strokeStyle = playLeft <= 10 ? '#ff4d94' : '#22ffd3';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillStyle = playLeft <= 10 ? '#ff9bd5' : '#e0f2fe';
+    ctx.fillText('⏱ ' + playLeft + '초', 58, 29);
+
+    // 우측 상단 실시간 예상 나이 & 단계 배지
+    var badgeW = 114;
+    var badgeH = 56;
+    var badgeX = width - badgeW - 12;
+    var badgeY = 12;
+    ctx.fillStyle = liveAge >= 60 ? 'rgba(92, 12, 52, 0.74)' : (liveAge < 0 ? 'rgba(6, 78, 92, 0.72)' : 'rgba(20, 8, 46, 0.74)');
+    drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 16);
+    ctx.fill();
+    ctx.strokeStyle = liveAge >= 60 ? '#ff4d94' : (liveAge < 0 ? '#22ffd3' : '#e8ff6b');
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.font = '32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(liveFace, badgeX + 27, badgeY + badgeH * 0.5 + 1);
+
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = liveAge < 0 ? '#67ffe0' : '#f5d0fe';
+    ctx.textAlign = 'left';
+    ctx.fillText(liveStage, badgeX + 51, badgeY + 20);
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillStyle = liveAge >= 60 ? '#ff9bd5' : (liveAge < 0 ? '#22ffd3' : '#e8ff6b');
+    ctx.fillText(liveAge + '살', badgeX + 51, badgeY + 39);
+
+    // 하단 탑 높이(cm) & 콤보
+    var footY = height - 26;
+    ctx.fillStyle = 'rgba(20, 8, 46, 0.74)';
+    drawRoundedRect(12, footY - 16, 108, 32, 16);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(34, 255, 211, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText('📏 ' + towerHeightCm + 'cm', 66, footY + 1);
+
+    if (combo >= 2) {
+      drawStrokedText('🔥 ' + combo + ' 콤보', width - 58, footY, 'bold 15px sans-serif', '#e8ff6b', 'rgba(11,5,28,0.9)', 3.5);
+    }
+  }
+
+  function loop(now) {
+    if (!YearEndGame.isPlaying()) {
+      rafId = null;
+      return;
+    }
+    var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+    render();
+    rafId = window.requestAnimationFrame(loop);
+  }
+
+  function onPointerDown(e) {
+    if (!YearEndGame.isPlaying() || revealMode) return;
+    if (e.preventDefault) e.preventDefault();
+    pointerActive = true;
+    swipedThisTouch = false;
+    startX = e.clientX;
+    startTime = Date.now();
+  }
+
+  function onPointerMove(e) {
+    if (!YearEndGame.isPlaying() || revealMode || !pointerActive || swipedThisTouch) return;
+    var dx = e.clientX - startX;
+    if (Math.abs(dx) >= 34) {
+      swipedThisTouch = true;
+      pointerActive = false;
+      triggerSwipe(dx > 0 ? 1 : -1);
+    }
+  }
+
+  function onPointerUp(e) {
+    if (!YearEndGame.isPlaying() || revealMode || !pointerActive) return;
+    pointerActive = false;
+    if (swipedThisTouch) return;
+    var dx = e.clientX - startX;
+    var elapsed = Date.now() - startTime;
+    if (Math.abs(dx) >= 28) {
+      triggerSwipe(dx > 0 ? 1 : -1);
+    } else if (elapsed < 450) {
+      triggerDrop();
+    }
+  }
+
+  function onPointerCancel() {
+    pointerActive = false;
+    swipedThisTouch = false;
+  }
+
+  function bindEvents() {
+    if (!canvas) return;
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('resize', resize);
+  }
+
+  function unbindEvents() {
+    if (canvas) {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
+    }
+    window.removeEventListener('resize', resize);
+  }
+
+  YearEndGame.init({
+    title: '2027 내 나이는?',
+    howTo: '좋은 아이템: 비타민, 운동, 숙면, 선크림, 물마시기는 터치해서 쌓으세요! | 나쁜 아이템: 과식, 늦은취침, 야근, 스트레스, 과음은 옆으로 스와이프해서 날려버리세요! | 보양식은 과연 무엇일까요?',
+    autoSound: false,
+
+    onStart: function (area) {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      unbindEvents();
+      area.innerHTML = '';
+
+      wrap = document.createElement('div');
+      wrap.className = 'sg-stage';
+
+      canvas = document.createElement('canvas');
+      canvas.className = 'sg-canvas';
+      wrap.appendChild(canvas);
+      area.appendChild(wrap);
+
+      ctx = canvas.getContext('2d');
+      resize();
+      resetGameState();
+      render();
+      bindEvents();
+
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(loop);
+    },
+
+    onEnd: function () {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      pointerActive = false;
+      unbindEvents();
+    }
+  });
+})();
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>

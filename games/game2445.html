@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>업무 정리왕!</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  #game-area { background: #eecfea; }
+  #game-area .workgame {height:100%;width:100%;box-sizing:border-box;padding:10px;display:flex;flex-direction:column;align-items:center;overflow:hidden;isolation:isolate;touch-action:none;user-select:none;color:#48335e;font-family:system-ui,-apple-system,'Malgun Gothic',sans-serif;background:radial-gradient(ellipse at 9% 3%,#fff3ce 0%,transparent 41%),radial-gradient(ellipse at 100% 80%,#d9d6ff 0%,transparent 55%),linear-gradient(145deg,#fce1e9,#e3d9fb);}
+  #game-area .workgame .shell {width:100%;max-width:520px;display:flex;flex-direction:column;align-items:stretch;gap:10px;flex-shrink:0;}
+  #game-area .workgame .help {height:42px;min-height:42px;box-sizing:border-box;padding:5px 9px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:13px;color:#684978;background:linear-gradient(150deg,#fff9fd,#f6eaf9);box-shadow:inset 0 2px 5px #fff,inset 0 -3px 5px #c3a3d52b,0 3px 0 #c1abd2;overflow:hidden;}
+  #game-area .workgame .help .status {font-weight:900;font-size:12px;line-height:1.3;text-align:center;overflow:hidden;min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  #game-area .workgame .help.urgent {background:linear-gradient(145deg,#ffb3ad,#ed6c88);color:#fff;box-shadow:inset 2px 2px 4px #fff6,inset -3px -3px 5px #a8325a44,0 3px 0 #cc4e70;}
+  #game-area .workgame .help.urgent .status {text-align:center;color:#fff8fc;}
+  #game-area .workgame .help.last-three {background:linear-gradient(145deg,#ff8d8e,#d94a6a);}
+  #game-area .workgame .help.penalty {background:linear-gradient(145deg,#ffd0b9,#f28a90);color:#7c2548;box-shadow:inset 2px 2px 4px #fff7,0 3px 0 #cf697f;}
+  #game-area .workgame .help.penalty .status {color:#7c2548;}
+  #game-area .workgame .playzone {width:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--side-width,84px);align-items:start;gap:10px;}
+  #game-area .workgame .field {position:relative;min-width:0;display:block;line-height:0;}
+  #game-area .workgame .reset-notice {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;box-sizing:border-box;border-radius:17px;background:#4b3068df;color:#fff6fd;text-align:center;line-height:1.25;pointer-events:none;}
+  #game-area .workgame .reset-notice[hidden] {display:none;}
+  #game-area .workgame .reset-notice strong {font-size:clamp(21px,6vw,34px);font-weight:1000;text-shadow:0 3px 0 #2b1946;letter-spacing:-1px;}
+  #game-area .workgame .reset-notice span {font-size:13px;font-weight:800;}
+  #game-area .workgame .board {display:block;width:100%;border-radius:17px;box-shadow:0 4px 0 #b495ce,0 8px 13px #77558b30;touch-action:none;}
+  #game-area .workgame .sidebar {min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:9px;--preview-size:30px;--next-size:22px;}
+  #game-area .workgame .inbox {width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 4px 7px;border-radius:15px;background:linear-gradient(155deg,#fff7f9,#efe3f8);box-shadow:inset 2px 2px 5px #fff,inset -3px -4px 7px #c0a9d643,0 4px 0 #bc9dcd,0 7px 12px #74588a27;}
+  #game-area .workgame .tray {width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  #game-area .workgame .tray-label {font-size:10px;font-weight:900;white-space:nowrap;}
+  #game-area .workgame .pair {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-height:calc(var(--preview-size)*2 + 1px);}
+  #game-area .workgame .pair.horizontal {flex-direction:row;}
+  #game-area .workgame .mini {width:var(--preview-size);height:var(--preview-size);display:block;flex-shrink:0;}
+  #game-area .workgame .next .mini {width:var(--next-size);height:var(--next-size);}
+  #game-area .workgame .next .pair {min-height:calc(var(--next-size)*2 + 1px);}
+  #game-area .workgame .next {border-top:1px solid #dfcfe9;padding-top:5px;}
+  #game-area .workgame .coffee-info {width:100%;border-top:1px solid #dfcfe9;padding-top:5px;display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;font-size:10px;line-height:1.2;color:#835337;font-weight:850;}
+  #game-area .workgame .coffee-icon {display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;background:linear-gradient(135deg,#ffe5b7,#d69b67);box-shadow:inset 1px 1px 2px #fff9,0 2px 0 #98613f;font-size:12px;}
+  #game-area .workgame .controls {width:100%;height:50px;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 0 4px;}
+  #game-area .workgame .control {border:0;border-radius:14px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;font:inherit;font-size:13px;font-weight:900;touch-action:none;cursor:pointer;}
+  #game-area .workgame .control b {font-size:24px;line-height:1;}
+  #game-area .workgame .direction {background:linear-gradient(150deg,#c2b1fa,#aa8ee5);box-shadow:inset 2px 2px 3px #fff7,inset -3px -4px 5px #6342a534,0 4px 0 #8262c6,0 5px 9px #69477d35;color:#51337e;}
+  #game-area .workgame .swap {background:linear-gradient(150deg,#a8e2ff,#81bce9);box-shadow:inset 2px 2px 3px #fff7,inset -3px -4px 5px #2f67b534,0 4px 0 #6195cc,0 5px 9px #69477d35;color:#295583;}
+  #game-area .workgame .control:active {transform:translateY(3px);}
+  #game-area .workgame .control:disabled {opacity:.55;}
+  #game-area .workgame .shell.compact .inbox {padding:4px 3px;gap:3px;}
+  #game-area .workgame .shell.compact .next {padding-top:3px;}
+  #game-area .workgame .shell.compact .coffee-info {padding-top:3px;}
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+(function () {
+  'use strict';
+  const COLS=6, ROWS=10, COFFEE=4, CLEAR_MS=390, BLAST_MS=470, SETTLE_MS=135, DROP_MS=115, OVERLOAD_MS=470, RESET_MS=680;
+  const types=[
+    {icon:'✉',name:'메일',light:'#fff1a9',mid:'#ffd167',dark:'#e9a344',ink:'#a65a28'},
+    {icon:'✓',name:'결재',light:'#d2ffe3',mid:'#87dfb2',dark:'#49b58b',ink:'#21835e'},
+    {icon:'▦',name:'일정',light:'#deefff',mid:'#9bcaff',dark:'#649ee6',ink:'#3569ae'},
+    {icon:'▥',name:'보고',light:'#ffe0ef',mid:'#ffadcc',dark:'#df79a8',ink:'#ac4d87'},
+    {icon:'☕',name:'커피',light:'#fff3d2',mid:'#e8b079',dark:'#b9784b',ink:'#79452e'}
+  ];
+  let state=null;
+  function shuffle(cards){
+    for(let i=cards.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));[cards[i],cards[j]]=[cards[j],cards[i]];
+    }
+    return cards;
+  }
+  function freshBoard(){
+    // 같은 수량의 업무를 무작위 배치. 최초부터 이미 처리되는 3연결 그룹은 제외한다.
+    const empty=()=>Array.from({length:ROWS},()=>Array(COLS).fill(-1));
+    for(let attempt=0;attempt<60;attempt++){
+      const b=empty(),cards=shuffle([0,0,0,1,1,1,2,2,2,3,3,3]);
+      const gap=Math.floor(Math.random()*COLS);
+      for(let c=0;c<COLS;c++)b[ROWS-1][c]=cards.pop();
+      for(let c=0;c<COLS;c++)if(c!==gap)b[ROWS-2][c]=cards.pop();
+      if(!groups(b).length)return b;
+    }
+    // 혹시 재시도가 계속되어도 즉시 시작 가능한 균등한 무작위 색상 배열을 사용한다.
+    const b=empty(),palette=shuffle([0,1,2,3]),gap=Math.floor(Math.random()*COLS);
+    for(let c=0;c<COLS;c++){
+      b[ROWS-1][c]=palette[c%4];
+      if(c!==gap)b[ROWS-2][c]=palette[(c+2)%4];
+    }
+    return b;
+  }
+  function nextType(s){
+    // 한 묶음(8장)에 각 업무가 2장씩 들어가도록 하되 매번 새로 무작위 섞는다.
+    if(!s.bag.length)s.bag=shuffle([0,0,1,1,2,2,3,3]);
+    return s.bag.pop();
+  }
+  function pair(s){return [nextType(s),nextType(s)];}
+  function live(s){return state===s&&s.active&&YearEndGame.isPlaying();}
+  function sound(notes){if(typeof YearEndGame.beep==='function')YearEndGame.beep(notes);}
+  function comboSound(n){
+    const freq=500+Math.min(n,7)*110;
+    sound([{freq,dur:.09,vol:.33},{freq:freq*1.25,at:.055,dur:.13,vol:.28},{freq:freq*1.5,at:.12,dur:.17,vol:.25,bell:true}]);
+  }
+  function deactivate(s){
+    s.active=false;cancelAnimationFrame(s.raf);
+    for(const [el,fn] of s.listeners)el.removeEventListener('pointerdown',fn);
+    s.listeners=[];s.order.disabled=true;s.direction.disabled=true;
+    s.lastSecond=null;s.warningPulse=0;s.resetPanel.hidden=true;
+    s.canvas.style.transform='';s.help.classList.remove('urgent','last-three','penalty');
+  }
+  function beginBoardReset(s,now=performance.now()){
+    if(!live(s)||s.phase==='reset')return;
+    // 공통 엔진 점수, 남은 시간, 카드 덱을 유지하고 게임판만 재정리한다.
+    s.phase='reset';s.phaseAt=now;s.effect=null;s.flash=[];s.coffeeSpawns=[];s.falling=[];s.moves=[];s.combo=0;
+    s.resetPanel.hidden=false;s.order.disabled=true;s.direction.disabled=true;
+    s.help.classList.remove('penalty');
+    message(s,'진행 불가! 업무함을 재정리합니다.');
+    sound([{note:'E4',dur:.13,vol:.28},{note:'C5',at:.13,dur:.18,vol:.27}]);
+  }
+  function completeBoardReset(s){
+    if(!live(s)||s.phase!=='reset')return;
+    s.board=freshBoard();s.penalizedTop.clear();s.consumed=false;
+    s.flash=[];s.coffeeSpawns=[];s.falling=[];s.moves=[];s.effect=null;s.combo=0;
+    s.resetPanel.hidden=true;s.order.disabled=false;s.direction.disabled=false;s.phase='ready';updateCoffee(s);
+    message(s,'업무함 정리 완료! 계속 배치하세요.');
+  }
+  function stop(){
+    if(!state)return;
+    const s=state;deactivate(s);s.status.textContent='게임 종료!';
+    state=null;
+  }
+  function mini(s,el,t){
+    el.width=64;el.height=64;
+    const ctx=el.getContext('2d');ctx.clearRect(0,0,64,64);ctx.drawImage(s.sprites[t],0,0,64,64);
+    el.title=types[t].name;el.setAttribute('aria-label',types[t].name);
+  }
+  function refreshTray(s){
+    for(let i=0;i<2;i++){
+      mini(s,s.currentEls[i],s.current[i]);mini(s,s.nextEls[i],s.next[i]);
+      s.currentEls[i].setAttribute('aria-label',(s.horizontal?(i===0?'왼쪽 ':'오른쪽 '):(i===0?'위쪽 ':'아래쪽 '))+types[s.current[i]].name);
+    }
+    s.currentPair.classList.toggle('horizontal',s.horizontal);
+    s.nextPair.classList.toggle('horizontal',s.horizontal);
+    s.directionIcon.textContent=s.horizontal?'↕':'↔';
+    s.directionLabel.textContent=s.horizontal?'세로로 전환':'가로로 전환';
+    s.orderIcon.textContent=s.horizontal?'⇄':'⇅';
+    s.direction.setAttribute('aria-pressed',String(s.horizontal));
+  }
+  function message(s,t){s.status.textContent=t;}
+  function showUrgency(s,now){
+    // 엔진 남은 시간에 따른 시각적 연출만 제공. 숫자 시간 표시와 별도 타이머는 만들지 않는다.
+    const raw=Number(YearEndGame.timeLeft()),sec=Math.max(0,Math.ceil(raw));
+    if(!Number.isFinite(raw)||sec>10){
+      if(s.lastSecond!==null)s.help.classList.remove('urgent','last-three');
+      s.lastSecond=null;s.warningPulse=0;return;
+    }
+    if(s.lastSecond!==sec){
+      s.lastSecond=sec;s.warningAt=now;
+      s.help.classList.add('urgent');s.help.classList.toggle('last-three',sec<=3);
+    }
+    const p=Math.min(1,Math.max(0,(now-s.warningAt)/350));
+    s.warningPulse=(1-p)**2;
+  }
+  function landing(b,c){for(let r=ROWS-1;r>=0;r--)if(b[r][c]===-1)return r;return -1;}
+  function placement(s,c){
+    if(s.horizontal){
+      const left=Math.min(c,COLS-2),r1=landing(s.board,left),r2=landing(s.board,left+1);
+      return r1<0||r2<0?null:[{r:r1,c:left,t:s.current[0]},{r:r2,c:left+1,t:s.current[1]}];
+    }
+    const r=landing(s.board,c);return r<1?null:[{r:r-1,c,t:s.current[0]},{r,c,t:s.current[1]}];
+  }
+  function anyMove(b){
+    const free=Array.from({length:COLS},(_,c)=>landing(b,c));
+    return free.some(r=>r>=1)||free.some((r,c)=>c<COLS-1&&r>=0&&free[c+1]>=0);
+  }
+  function groups(b){
+    const seen=new Set(), out=[];
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const t=b[r][c];if(t<0||t===COFFEE||seen.has(r*COLS+c))continue;
+      const q=[[r,c]];seen.add(r*COLS+c);
+      for(let i=0;i<q.length;i++){
+        const [y,x]=q[i];
+        for(const [dy,dx] of [[0,1],[0,-1],[1,0],[-1,0]]){
+          const ny=y+dy,nx=x+dx,k=ny*COLS+nx;
+          if(ny<0||ny>=ROWS||nx<0||nx>=COLS||seen.has(k)||b[ny][nx]!==t)continue;
+          seen.add(k);q.push([ny,nx]);
+        }
+      }
+      if(q.length>=3)out.push(q);
+    }
+    return out;
+  }
+  function gravity(b){
+    const moves=[];
+    for(let c=0;c<COLS;c++){
+      let dest=ROWS-1;
+      for(let r=ROWS-1;r>=0;r--)if(b[r][c]>=0){
+        const t=b[r][c];b[r][c]=-1;b[dest][c]=t;
+        moves.push({r:dest,c,from:r,t});dest--;
+      }
+    }
+    return moves;
+  }
+  function drop(s,c,now=performance.now()){
+    if(!live(s)||s.phase!=='ready')return;
+    const cells=placement(s,c);
+    if(!cells){if(!anyMove(s.board)&&!coffeeCount(s))beginBoardReset(s,now);else message(s,'공간 부족! 열, 방향을 바꾸거나 커피를 터치하세요');return;}
+    s.consumed=true;s.combo=0;s.phase='drop';s.phaseAt=now;s.falling=cells;s.effect=null;
+    message(s,'업무 접수!');
+  }
+  function coffeeCount(s){return s.board.flat().filter(t=>t===COFFEE).length;}
+  function updateCoffee(s){s.coffeeCount.textContent=coffeeCount(s)+'개';}
+  const HELP='열 터치로 배치 · 3개 연결 · 5개부터 커피 폭탄';
+  function finish(s,now=performance.now()){
+    if(s.consumed){s.current=s.next;s.next=pair(s);refreshTray(s);}
+    s.consumed=false;s.phase='ready';updateCoffee(s);
+    if(!anyMove(s.board)){
+      if(coffeeCount(s)>0)message(s,'업무함이 가득 찼어요! 커피로 공간을 만드세요');
+      else beginBoardReset(s,now);
+    }else if(!s.combo&&!s.effect)message(s,HELP);
+  }
+  function topJobs(s){
+    // 이미 과부하 감점을 받은 최상단 업무는 같은 칸에 남아 있는 동안 중복 감점하지 않는다.
+    // 커피는 보너스 아이템으로 남겨 언제든 사용할 수 있게 한다.
+    const cells=[];
+    for(let c=0;c<COLS;c++){
+      const t=s.board[0][c];
+      if(t<0||t===COFFEE)s.penalizedTop.delete(c);
+      else if(!s.penalizedTop.has(c))cells.push([0,c]);
+    }
+    return cells;
+  }
+  function overload(s,cells,now){
+    // 여러 칸이 한 번에 과부하에 도달해도 이벤트당 50점 감점.
+    for(const [,c] of cells)s.penalizedTop.add(c);
+    YearEndGame.addScore(-50);
+    sound([{note:'G4',to:'D4',dur:.15,vol:.36},{note:'C4',to:'C3',at:.11,dur:.20,vol:.32}]);
+    s.flash=cells;s.coffeeSpawns=[];s.phase='overload';s.phaseAt=now;
+    makeEffect(s,'overload',cells,-50,now);
+    s.help.classList.add('penalty');
+    message(s,'업무 과부하! -50점');
+  }
+  function completeOverload(s,now){
+    // 최상단 업무를 유지해야 실제로 배치 불가능한 상황이 발생한다.
+    s.flash=[];s.help.classList.remove('penalty');
+    finish(s,now);
+  }
+  function makeEffect(s,kind,cells,gain,now,coffee=0){
+    const colors=kind==='overload'?['#ff7494','#ffb49c','#e64271','#fff0cb']:['#ffe49b','#fdaed0','#a8f9cb','#b7d9ff','#fff7df'];
+    const particles=[];
+    const max=Math.min(24,cells.length*3);
+    for(let i=0;i<max;i++){
+      const [r,c]=cells[i%cells.length],a=i*2.39996;
+      particles.push({x:c+.5,y:r+.5,vx:Math.cos(a)*(.55+(i%4)*.25),vy:Math.sin(a)*(.55+(i%3)*.28)-.35,color:colors[i%colors.length],size:.045+(i%3)*.022});
+    }
+    s.effect={kind,cells:cells.slice(),gain,combo:s.combo,coffee,start:now,duration:kind==='overload'?OVERLOAD_MS:kind==='blast'?BLAST_MS+SETTLE_MS:CLEAR_MS+SETTLE_MS,particles};
+  }
+  function check(s,now){
+    const found=groups(s.board);
+    if(!found.length){const excess=topJobs(s);if(excess.length)overload(s,excess,now);else finish(s,now);return;}
+    const cells=found.flat();
+    // 서로 떨어진 소그룹의 합이 아니라 실제 한 덩어리가 5개 이상일 때만 커피를 생성한다.
+    s.coffeeSpawns=found.filter(g=>g.length>=5).map(g=>g.slice().sort((a,b)=>b[0]-a[0]||a[1]-b[1])[0]);
+    s.combo++;
+    const gain=cells.length*10*s.combo;YearEndGame.addScore(gain);comboSound(s.combo);
+    s.flash=cells;s.phase='clear';s.phaseAt=now;
+    makeEffect(s,'combo',cells,gain,now,s.coffeeSpawns.length);
+    message(s,s.combo+' COMBO! +'+gain+'점'+(s.coffeeSpawns.length?' · 커피 획득!':''));
+  }
+  function blastCells(b,r,c){
+    const seen=new Set(),pending=[[r,c]],bombs=new Set([r*COLS+c]),out=[];
+    for(let i=0;i<pending.length;i++){
+      const [y,x]=pending[i];
+      for(let ny=Math.max(0,y-1);ny<=Math.min(ROWS-1,y+1);ny++)for(let nx=Math.max(0,x-1);nx<=Math.min(COLS-1,x+1);nx++){
+        const k=ny*COLS+nx,t=b[ny][nx];
+        if(t<0||seen.has(k))continue;
+        seen.add(k);out.push([ny,nx]);
+        if(t===COFFEE&&!bombs.has(k)){bombs.add(k);pending.push([ny,nx]);}
+      }
+    }
+    return out;
+  }
+  function explode(s,r,c,now=performance.now()){
+    if(!live(s)||s.phase!=='ready'||s.board[r][c]!==COFFEE)return;
+    s.combo=0;s.consumed=false;s.coffeeSpawns=[];
+    const cells=blastCells(s.board,r,c),gain=cells.length*20;
+    YearEndGame.addScore(gain);
+    sound([{note:'C6',dur:.08,vol:.38},{note:'G4',to:'C3',at:.045,dur:.28,type:'triangle',vol:.45},{note:'C6',at:.16,bell:true,dur:.18,vol:.27}]);
+    s.flash=cells;s.phase='blast';s.phaseAt=now;
+    makeEffect(s,'blast',cells,gain,now);s.effect.origin=[r,c];message(s,'☕ 커피 폭발! +'+gain+'점');
+  }
+  function clearThenSettle(s,now){
+    for(const [r,c] of s.flash)s.board[r][c]=-1;
+    for(const [r,c] of s.coffeeSpawns)s.board[r][c]=COFFEE;
+    if(s.coffeeSpawns.length)sound({note:'E6',bell:true,dur:.18,vol:.32});
+    s.flash=[];s.coffeeSpawns=[];s.moves=gravity(s.board);
+    s.phase='settle';s.phaseAt=now;updateCoffee(s);
+  }
+  function path(ctx,x,y,w,h,r){
+    r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+  }
+  function round(ctx,x,y,w,h,r,fill){
+    if(w<=0||h<=0)return;path(ctx,x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();
+  }
+  function gradient(ctx,x,y,x2,y2,colors){
+    const g=ctx.createLinearGradient(x,y,x2,y2);colors.forEach(([at,col])=>g.addColorStop(at,col));return g;
+  }
+  function line(ctx,points,col,width){
+    ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+  }
+  function circle(ctx,x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
+  function tileSprite(t){
+    const cv=document.createElement('canvas');cv.width=cv.height=128;const ctx=cv.getContext('2d'),ty=types[t];
+    // 사전 렌더링한 클레이 카드: 하이라이트, 주변광, 두꺼운 하단 음영.
+    ctx.shadowColor='#69509255';ctx.shadowBlur=8;ctx.shadowOffsetY=5;
+    round(ctx,10,12,108,106,29,ty.dark);
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    round(ctx,10,7,108,103,29,gradient(ctx,12,7,110,116,[[0,ty.light],[.29,ty.mid],[.75,ty.mid],[1,ty.dark]]));
+    round(ctx,17,12,94,87,25,gradient(ctx,26,10,90,100,[[0,'#ffffff90'],[.27,'#ffffff12'],[.72,'#ffffff00'],[1,'#00000012']]));
+    round(ctx,25,13,55,8,5,'#ffffff65');
+    // 아이콘도 입체적인 오브젝트처럼 그림. 외부 이미지나 글꼴에 의존하지 않음.
+    ctx.shadowColor='#5d407b50';ctx.shadowBlur=3;ctx.shadowOffsetY=3;
+    if(t===0){
+      round(ctx,28,38,72,49,12,'#dca457');round(ctx,28,34,72,49,12,'#fff4d7');
+      ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      line(ctx,[[32,41],[64,62],[96,41]],'#d59550',5);
+      line(ctx,[[33,79],[52,63]],'#e9bb79',4);line(ctx,[[95,79],[77,64]],'#e9bb79',4);
+    }else if(t===1){
+      round(ctx,35,29,59,67,11,'#3b956d');round(ctx,39,28,51,62,8,'#f1fff1');
+      round(ctx,53,23,23,12,5,'#429d78');
+      ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      line(ctx,[[48,48],[54,55],[65,43]],'#2fa67d',5);
+      line(ctx,[[48,66],[54,73],[65,61]],'#2fa67d',5);
+      line(ctx,[[72,48],[81,48]],'#87cda5',4);line(ctx,[[72,66],[81,66]],'#87cda5',4);
+    }else if(t===2){
+      round(ctx,29,34,70,56,11,'#508aca');round(ctx,29,29,70,56,11,'#fff');
+      round(ctx,29,29,70,18,9,'#5c91dc');
+      ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      line(ctx,[[47,24],[47,36]],'#f5fbff',5);line(ctx,[[81,24],[81,36]],'#f5fbff',5);
+      for(let y=0;y<2;y++)for(let x=0;x<3;x++)round(ctx,42+x*15,53+y*12,9,8,2,x===1&&y===0?'#ec8fab':'#a6c7f6');
+    }else if(t===3){
+      round(ctx,32,30,64,64,10,'#d36d9a');round(ctx,32,26,64,64,10,'#fff9ff');
+      ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      round(ctx,43,62,10,16,3,'#f4ac60');round(ctx,59,48,10,30,3,'#95c4f9');round(ctx,75,37,10,41,3,'#df7bb0');
+      line(ctx,[[42,81],[86,81]],'#d8b4d5',3);
+    }else{
+      ctx.shadowBlur=3;ctx.shadowOffsetY=3;
+      circle(ctx,64,83,34,'#b77c57');round(ctx,30,78,68,10,6,'#fff2d9');
+      ctx.beginPath();ctx.arc(88,56,15,-Math.PI*.6,Math.PI*.6);ctx.strokeStyle='#fff2d9';ctx.lineWidth=9;ctx.stroke();
+      round(ctx,33,42,58,40,13,'#fff6df');round(ctx,37,42,50,12,7,'#95603b');
+      ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      line(ctx,[[52,66],[52,57]],'#fff',4);
+      ctx.strokeStyle='#fff5d4';ctx.lineWidth=5;ctx.lineCap='round';
+      for(const x of [52,71]){ctx.beginPath();ctx.moveTo(x,34);ctx.bezierCurveTo(x-8,29,x+8,24,x,18);ctx.stroke();}
+      circle(ctx,100,21,7,'#fff4ae');
+    }
+    return cv;
+  }
+  function boardTexture(s){
+    const cv=document.createElement('canvas'),w=s.cell*COLS,h=s.cell*ROWS,d=s.cell;
+    cv.width=Math.round(w*s.ratio);cv.height=Math.round(h*s.ratio);const ctx=cv.getContext('2d');ctx.setTransform(cv.width/w,0,0,cv.height/h,0,0);
+    round(ctx,0,0,w,h,18,gradient(ctx,0,0,w,h,[[0,'#d8c7f2'],[.5,'#bda9df'],[1,'#c9b1e8']]));
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const x=c*d+2,y=r*d+2;
+      round(ctx,x,y,d-4,d-4,d*.24,gradient(ctx,x,y,x+d,y+d,[[0,r===0?'#c97f9e':'#a68acb'],[.3,r===0?'#f3aebf':'#c5afe7'],[1,'#eadbfa']]));
+      round(ctx,x+2,y+3,d-8,d-9,d*.19,r===0?'#f4c3d5':'#d8c7ed');
+    }
+    return cv;
+  }
+  function resize(s){
+    // 실제 게임 영역 크기에서 도움말/하단 버튼 높이를 먼저 제외하고 정사각형 셀을 계산한다.
+    // 캔버스 너비 + 동일한 우측 열 너비 + 간격으로 모든 UI의 가로 폭을 고정한다.
+    const rootW=s.root.clientWidth,rootH=s.root.clientHeight,ratio=Math.min(window.devicePixelRatio||1,2);
+    if(rootW===s.layoutW&&rootH===s.layoutH&&ratio===s.ratio)return;
+    s.layoutW=rootW;s.layoutH=rootH;
+    const usableW=Math.min(520,Math.max(1,rootW-20)),usableH=Math.max(1,rootH-20);
+    const side=Math.max(70,Math.min(91,Math.round(usableW*.215))),gap=10;
+    const d=Math.max(1,Math.floor(Math.min((usableW-side-gap)/COLS,(usableH-42-50-20)/ROWS)));
+    const preview=Math.max(19,Math.min(33,Math.floor((side-10)/2),Math.floor(d*.95)));
+    const next=Math.max(15,Math.min(24,preview-6));
+    s.shell.style.width=(d*COLS+side+gap)+'px';
+    s.shell.style.setProperty('--side-width',side+'px');
+    s.shell.classList.toggle('compact',d<30);
+    s.sidebar.style.setProperty('--preview-size',preview+'px');
+    s.sidebar.style.setProperty('--next-size',next+'px');
+    if(d===s.cell&&ratio===s.ratio)return;
+    s.cell=d;s.ratio=ratio;
+    s.canvas.style.width=d*COLS+'px';s.canvas.style.height=d*ROWS+'px';
+    s.canvas.width=Math.round(d*COLS*ratio);s.canvas.height=Math.round(d*ROWS*ratio);
+    s.texture=boardTexture(s);
+  }
+  function paintTile(ctx,s,r,c,t,scale=1,alpha=1,now=0){
+    const d=s.cell,x=(c+.5)*d,y=(r+.5)*d;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(scale,scale);
+    ctx.drawImage(s.sprites[t],-d*.51,-d*.51,d*1.02,d*1.02);
+    if(t===COFFEE){
+      // 약 0.8초 주기의 밝고 어두운 점멸. 커피 아이콘 자체는 항상 식별 가능하다.
+      const pulse=.5+.5*Math.sin(now*Math.PI*2/780);
+      ctx.globalAlpha=alpha*(.18+.82*pulse);
+      ctx.strokeStyle=pulse>.5?'#fff8ac':'#f3b755';ctx.lineWidth=Math.max(2,d*.065);
+      path(ctx,-d*.43,-d*.43,d*.86,d*.86,d*.22);ctx.stroke();
+      ctx.globalAlpha=alpha*.32*pulse;
+      round(ctx,-d*.40,-d*.40,d*.80,d*.80,d*.21,'#fff5a3');
+      ctx.globalAlpha=alpha;
+
+    }
+    ctx.restore();
+  }
+  function ease(p){return 1-(1-p)**3;}
+  function textImpact(ctx,text,y,font,fill,stroke,width){
+    ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+    ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.strokeText(text,0,y);ctx.fillStyle=fill;ctx.fillText(text,0,y);
+  }
+  function effect(s,now){
+    const fx=s.effect;if(!fx)return;
+    const elapsed=now-fx.start, p=Math.min(1,elapsed/fx.duration),d=s.cell,w=d*COLS,h=d*ROWS,ctx=s.ctx;
+    if(p>=1){s.effect=null;return;}
+    ctx.save();
+    // 밝은 화면 펄스와 타일 위치에서 팝콘처럼 튀는 파티클.
+    ctx.globalAlpha=Math.max(0,(fx.kind==='overload'?.32:.17)*(1-p*2));ctx.fillStyle=fx.kind==='overload'?'#f05b7d':fx.kind==='blast'?'#fff0a1':'#fff9fe';ctx.fillRect(0,0,w,h);
+    if(fx.kind==='overload'){
+      ctx.globalAlpha=(1-p)*.72;ctx.fillStyle='#f04471';ctx.fillRect(0,0,w,d);
+      ctx.globalAlpha=1;ctx.strokeStyle='#e74d75';ctx.lineWidth=3;path(ctx,2,2,w-4,h-4,15);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    if(fx.origin){
+      const [r,c]=fx.origin,x=(c+.5)*d,y=(r+.5)*d;
+      const power=Math.max(0,1-p*1.3);
+      ctx.save();ctx.translate(x,y);ctx.globalAlpha=power*.85;
+      ctx.beginPath();
+      for(let i=0;i<20;i++){const a=i*Math.PI/10,rad=d*(i%2===0?1.7:.57)*(.5+p);const px=Math.cos(a)*rad,py=Math.sin(a)*rad;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+      ctx.closePath();ctx.fillStyle='#fff0a0';ctx.fill();ctx.strokeStyle='#ffb85b';ctx.lineWidth=3;ctx.stroke();
+      ctx.beginPath();ctx.arc(0,0,d*(.36+1.7*p),0,Math.PI*2);ctx.strokeStyle='#fff7d0';ctx.lineWidth=Math.max(2,8*(1-p));ctx.stroke();ctx.restore();
+    }
+    for(const [r,c] of fx.cells){
+      const radius=d*(.23+p*.65);
+      ctx.beginPath();ctx.arc((c+.5)*d,(r+.5)*d,radius,0,Math.PI*2);
+      ctx.strokeStyle=fx.kind==='overload'?'rgba(255,71,100,'+(1-p)+')':fx.kind==='blast'?'rgba(255,226,100,'+(1-p)+')':'rgba(255,255,255,'+(1-p)+')';ctx.lineWidth=Math.max(1,5*(1-p));ctx.stroke();
+    }
+    for(const a of fx.particles){
+      const x=(a.x+a.vx*p)*d,y=(a.y+a.vy*p+.45*p*p)*d;
+      ctx.globalAlpha=1-p;circle(ctx,x,y,Math.max(1,a.size*d*(1-p*.5)),a.color);
+    }
+    ctx.restore();
+    // 개별 연쇄마다 중앙 콤보 숫자와 점수를 새로 띄운다.
+    const fade=p>.84?(1-p)/.16:1, pop=.62+Math.min(1,elapsed/100)*.42+.12*Math.sin(Math.min(1,elapsed/170)*Math.PI);
+    ctx.save();ctx.translate(w/2,h*.37-8*p);ctx.scale(pop,pop);ctx.globalAlpha=Math.max(0,fade);
+    const main=fx.kind==='overload'?'업무 과부하!':fx.kind==='blast'?'COFFEE BOOM!':fx.combo+' COMBO!';
+    const size=Math.min(fx.kind==='overload'?w*.126:fx.kind==='blast'?w*.104:w*.139,45);
+    const color=fx.kind==='overload'?'#ff678a':fx.kind==='blast'?'#ffda61':fx.combo>=3?'#ffc66a':fx.combo===2?'#ff9cc9':'#ffe891';
+    const font='1000 '+size+'px system-ui, sans-serif';
+    textImpact(ctx,main,0,font,'#ad648f','#82528c',size*.20);
+    ctx.translate(0,-3);textImpact(ctx,main,0,font,color,'#fff7ee',size*.12);
+    textImpact(ctx,fx.kind==='overload'?fx.gain+'점':'+'+fx.gain,size*.86,'950 '+Math.max(16,size*.59)+'px system-ui, sans-serif','#fff',fx.kind==='overload'?'#aa3552':'#7d4f96',4.5);
+    if(fx.coffee)textImpact(ctx,'커피 카드 +'+fx.coffee,size*1.42,'900 '+Math.max(12,size*.36)+'px system-ui, sans-serif','#fff2b8','#85563e',3.5);
+    ctx.restore();
+  }
+  function render(s,now){
+    resize(s);const ctx=s.ctx,d=s.cell,w=d*COLS,h=d*ROWS;
+    ctx.setTransform(s.canvas.width/w,0,0,s.canvas.height/h,0,0);
+    ctx.clearRect(0,0,w,h);ctx.drawImage(s.texture,0,0,w,h);
+    const clearing=s.phase==='clear'||s.phase==='blast';
+    if(s.phase==='settle'){
+      const p=ease(Math.min(1,(now-s.phaseAt)/SETTLE_MS));
+      for(const m of s.moves)paintTile(ctx,s,m.from+(m.r-m.from)*p,m.c,m.t,1,1,now);
+    }else{
+      for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+        const t=s.board[r][c];if(t<0)continue;
+        if(clearing&&s.flash.some(([y,x])=>y===r&&x===c)){
+          const p=Math.min(1,(now-s.phaseAt)/(s.phase==='blast'?BLAST_MS:CLEAR_MS)),scale=p<.23?1+.28*p/.23:1.28*Math.max(0,1-(p-.23)/.48);
+          if(scale>.01)paintTile(ctx,s,r,c,t,scale,Math.max(0,1-p*.95),now);
+        }else paintTile(ctx,s,r,c,t,1,1,now);
+      }
+    }
+    if(s.phase==='drop'){
+      const p=ease(Math.min(1,(now-s.phaseAt)/DROP_MS));
+      for(let i=0;i<s.falling.length;i++){
+        const v=s.falling[i],from=s.horizontal?-1:i-2;
+        paintTile(ctx,s,from+(v.r-from)*p,v.c,v.t,1,1,now);
+      }
+    }
+    effect(s,now);
+    if(s.phase==='overload'){s.canvas.style.transform='translateX('+(Math.sin((now-s.phaseAt)/24)*3*(1-Math.min(1,(now-s.phaseAt)/OVERLOAD_MS)))+'px)';}else if(s.canvas.style.transform){s.canvas.style.transform='';}
+    if(s.lastSecond!==null){
+      ctx.save();ctx.strokeStyle='rgba(244,76,111,'+(.22+.62*s.warningPulse)+')';ctx.lineWidth=Math.max(2.5,d*.085);
+      path(ctx,2,2,w-4,h-4,16);ctx.stroke();ctx.restore();
+    }
+  }
+  function frame(s,now){
+    if(!live(s))return;
+    if(s.phase==='drop'&&now-s.phaseAt>=DROP_MS){
+      for(const v of s.falling)s.board[v.r][v.c]=v.t;
+      s.falling=[];check(s,now);
+    }else if((s.phase==='clear'&&now-s.phaseAt>=CLEAR_MS)||(s.phase==='blast'&&now-s.phaseAt>=BLAST_MS)){
+      clearThenSettle(s,now);
+    }else if(s.phase==='settle'&&now-s.phaseAt>=SETTLE_MS)check(s,now);
+    else if(s.phase==='overload'&&now-s.phaseAt>=OVERLOAD_MS){completeOverload(s,now);}
+    else if(s.phase==='reset'&&now-s.phaseAt>=RESET_MS){completeBoardReset(s);}
+    if(!live(s))return;
+    showUrgency(s,now);render(s,now);s.raf=requestAnimationFrame(t=>frame(s,t));
+  }
+  YearEndGame.init({
+    title:'업무 정리왕!',
+    howTo:'업무 3개 연결, 5개부터 커피 폭탄! 커피를 터치하면 폭발하고, 진행 불가 시 업무함을 재정리합니다.',
+    autoSound:false,
+    onStart:function(area){
+      stop();
+      area.innerHTML='<div class="workgame"><div class="shell"><div class="help"><div class="status" aria-live="polite">'+HELP+'</div></div><div class="playzone"><div class="field"><canvas class="board" aria-label="업무 배치판. 원하는 열을 터치하고 커피 카드를 누르면 폭발합니다."></canvas><div class="reset-notice" hidden><strong>업무함 재정리</strong><span>배치할 공간이 없어요.</span><span>새 업무함에서 계속 진행합니다!</span></div></div><div class="sidebar"><div class="inbox"><div class="tray current"><span class="tray-label">받은 업무</span><span class="pair"><canvas class="mini" aria-label="위쪽 업무"></canvas><canvas class="mini" aria-label="아래쪽 업무"></canvas></span></div><div class="tray next"><span class="tray-label">다음 업무</span><span class="pair"><canvas class="mini"></canvas><canvas class="mini"></canvas></span></div><div class="coffee-info"><span class="coffee-icon">☕</span><span class="coffee-count">0개</span></div></div></div></div><div class="controls"><button type="button" class="control direction" aria-label="방향 전환"><b>↔</b><span>가로로 전환</span></button><button type="button" class="control swap"><b>⇅</b><span>순서 교체</span></button></div></div></div>';
+      const q=x=>area.querySelector(x);
+      const s=state={active:true,board:freshBoard(),bag:[],penalizedTop:new Set(),phase:'ready',phaseAt:0,combo:0,horizontal:false,flash:[],coffeeSpawns:[],falling:[],moves:[],consumed:false,effect:null,cell:0,ratio:0,raf:0,listeners:[],lastSecond:null,warningAt:0,warningPulse:0,layoutW:null,layoutH:null,root:q('.workgame'),shell:q('.shell'),sidebar:q('.sidebar'),help:q('.help'),field:q('.field'),canvas:q('.board'),resetPanel:q('.reset-notice'),status:q('.status'),coffeeCount:q('.coffee-count'),currentPair:q('.current .pair'),nextPair:q('.next .pair'),currentEls:area.querySelectorAll('.current .mini'),nextEls:area.querySelectorAll('.next .mini'),direction:q('.direction'),directionIcon:q('.direction b'),directionLabel:q('.direction span'),order:q('.swap'),orderIcon:q('.swap b')};
+      s.ctx=s.canvas.getContext('2d');s.sprites=types.map((_,i)=>tileSprite(i));s.resetPanel.hidden=true;
+      s.current=pair(s);s.next=pair(s);refreshTray(s);updateCoffee(s);
+      function bind(el,fn){const handler=e=>{if(!live(s)||s.phase!=='ready')return;e.preventDefault();fn(e);};el.addEventListener('pointerdown',handler);s.listeners.push([el,handler]);}
+      bind(s.canvas,e=>{
+        const rect=s.canvas.getBoundingClientRect();
+        const c=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-rect.left)/rect.width*COLS))),r=Math.max(0,Math.min(ROWS-1,Math.floor((e.clientY-rect.top)/rect.height*ROWS)));
+        if(s.board[r][c]===COFFEE)explode(s,r,c);else drop(s,c);
+      });
+      bind(s.direction,()=>{s.horizontal=!s.horizontal;refreshTray(s);message(s,s.horizontal?'가로 배치: 오른쪽 열과 함께 (끝 열은 왼쪽)':'세로 배치: 선택한 열에 위·아래 배치');});
+      bind(s.order,()=>{s.current.reverse();refreshTray(s);message(s,'업무 카드 순서를 바꿨어요');});
+      showUrgency(s,performance.now());render(s,performance.now());s.raf=requestAnimationFrame(t=>frame(s,t));
+    },
+    onEnd:function(){stop();}
+  });
+})();
+</script>
+</body>
+</html>
