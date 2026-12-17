@@ -120,7 +120,11 @@
             '<a class="ye-btn outline" href="host.html?game=' + encodeURIComponent(g.id) + '&open=practice">🧪 연습 판</a>'
           : '<a class="ye-btn outline" href="host.html?game=' + encodeURIComponent(g.id) + '">진행 화면</a>';
       }
-      if (g.isCreator && !g.canHost) acts += '<button class="ye-btn" disabled>내가 만든 게임</button>';
+      if (g.isCreator) {
+        /* 제작자도 내 게임이 잘 되는지 언제든 해볼 수 있게 (연습 모드: 휴대폰 안에서만 돌고 순위에 안 들어감) */
+        acts += '<a class="ye-btn" href="' + YE.gameUrl(g.id) + '?practice=1">미리 보기</a>';
+        if (!g.canHost) acts += '<button class="ye-btn" disabled>내가 만든 게임</button>';
+      }
       var w = YETree.WRAPS[i % YETree.WRAPS.length];
       return '<article class="sv-gift ' + (live ? 'live' : ph) + (live && wasIdle ? ' opening' : '') + '" style="--wrap:' + w[0] + ';--ribbon:' + w[1] + '">' +
         '<div class="sv-gift-art">' + YETree.GIFT_SVG +
