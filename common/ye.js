@@ -425,14 +425,14 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
       document.querySelector('.ye-title').textContent = G.cfg.title;
     }
     if (info.isCreator) {
-      show(howTo() + '<p>제작자는 자기 게임에 참여할 수 없어요.<br>진행 화면에서 게임을 진행해주세요.</p>' +
-        '<a class="ye-btn primary" href="' + hostUrl(G.gid) + '">진행 화면 열기</a>' +
+      show(howTo() + '<p>제작자는 자기 게임에 참여할 수 없어요.<br>게임 진행은 관리자 진행 화면에서 해요.</p>' +
+        (info.canHost ? '<a class="ye-btn primary" href="' + hostUrl(G.gid) + '">진행 화면 열기</a>' : '') +
         '<a class="ye-btn" href="?practice=1">연습해 보기</a>');
       return;
     }
     var ph = info.phase;
     if (ph === 'idle') {
-      show(howTo() + '<div class="ye-spin"></div><p>아직 접속이 시작되지 않았어요.<br>제작자가 [접속 시작]을 누르면 자동으로 입장합니다.</p>');
+      show(howTo() + '<div class="ye-spin"></div><p>아직 접속이 시작되지 않았어요.<br>진행자가 [접속 시작]을 누르면 자동으로 입장합니다.</p>');
       return schedule(4000);
     }
     if (ph === 'open' || ph === 'countdown') {
@@ -443,7 +443,7 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
       }
       if (ph === 'countdown') return runRound(info);
       show(howTo() + practiceTag(info) + '<p class="ye-ok">✅ ' + esc(info.me) + '님, 입장 완료!</p>' +
-        '<div class="ye-spin"></div><p>제작자가 시작하면 모두 함께 시작합니다.</p>' +
+        '<div class="ye-spin"></div><p>진행자가 시작하면 모두 함께 시작합니다.</p>' +
         '<p class="ye-muted">현재 ' + info.joinedCount + '명 입장</p>');
       return schedule(3000); // 시작 신호 확인 (시작 버튼 후 8초 카운트다운 안에 모두 알아챔)
     }
