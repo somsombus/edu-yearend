@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0F1A33">
 <title>베스트 게임 투표 · 교육혁신원 2026 Year “End Game”</title>
-<script src="common/ye.js?v=6"></script>
-<script src="common/tree.js?v=6"></script>
-<script src="common/qrcode.js?v=6"></script>
+<script src="common/ye.js?v=7"></script>
+<script src="common/tree.js?v=7"></script>
+<script src="common/qrcode.js?v=7"></script>
 <!-- '눈 내리는 마을' 테마: 베스트 게임 투표 (휴대폰 투표 · 프로젝터 큰 화면 ?screen=1 공용) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
   href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="common/village.css?v=6">
+<link rel="stylesheet" href="common/village.css?v=7">
 </head>
 <body class="sv">
 <main id="app"></main>
@@ -39,12 +39,14 @@
     var g = r.games.filter(function (x) { return x.id === id; })[0];
     return g ? g.title : '';
   }
-  function winHTML(res, closedNow) {
+  /* closable: 큰 화면에서 오른쪽 위 작은 [×] (닫으면 [결과 다시 보기]) */
+  function winHTML(res, closable) {
+    var x = closable ? T.closeBtn('v-hide', '결과 닫기') : '';
     if (!res || !res.id) {
-      return '<div class="sv-winwrap"><div class="sv-win none">' + T.CUP_SVG +
+      return '<div class="sv-winwrap"><div class="sv-win none">' + x + T.CUP_SVG +
         '<p class="k">Best Game</p><h2>아직 표가 없어요</h2><p class="by">투표한 사람이 없어 우승 게임을 정하지 못했어요.</p></div></div>';
     }
-    return '<div class="sv-winwrap"><div class="sv-win">' + T.CUP_SVG +
+    return '<div class="sv-winwrap"><div class="sv-win">' + x + T.CUP_SVG +
       '<p class="k">2026 Best Game</p>' +
       '<h2>' + esc(res.title) + '</h2>' +
       '<p class="by">제작 <b>' + esc(res.creator) + '</b></p>' +
@@ -190,6 +192,7 @@
     document.title = '베스트 게임 투표 — 큰 화면';
     document.body.className = 'sv sv-screen';
     var url = YE.BASE + 'vote.html', lastCount = -1, armT = null, busy = false, closing = false, poller = null;
+    var winHidden = false; // 결과 카드를 [×]로 닫아 둠 (이 화면에서만 · 새로고침하면 다시 보임)
 
     var auto = YE.param('open') === '1';
     if (auto) history.replaceState(null, '', 'vote.html?screen=1'); // 새로고침해도 다시 열지 않게
@@ -217,7 +220,8 @@
     function draw(r, reveal) {
       var prev = info;
       info = r;
-      var key = r.phase + '|' + (r.phase === 'closed' ? JSON.stringify(r.result) : '');
+      if (r.phase !== 'closed') winHidden = false; // 다시 열었다가 마감하면 새 결과는 처음부터 보이게
+      var key = r.phase + '|' + (r.phase === 'closed' ? JSON.stringify(r.result) + (winHidden ? '|off' : '') : '');
       if (key !== view) {
         view = key;
         build(r);
@@ -249,14 +253,15 @@
         ground = '<div class="sv-cands">' + real.map(function (g) { return '<span>' + esc(g.title) + '<small>' + esc(g.creator) + '</small></span>'; }).join('') + '</div>' +
           '<div class="sv-gact"><button class="sv-pill dark big" id="v-close" type="button">투표 마감 · 결과 발표</button></div>';
         aside = '<aside class="sv-qrcard"><div class="ye-qr" id="qr"></div><b>QR 찍고 투표하기</b><p><b id="v-count">' + r.count + '명</b> 투표 완료</p></aside>';
-      } else {
-        ground = '<div class="sv-gact"><p>총 ' + (r.result ? r.result.total : r.count) + '표 · 게임별 득표수는 구글 시트 votes 탭에 있어요</p>' +
+      } else { // 결과 카드를 닫아 두면 투표함 + [결과 다시 보기]
+        ground = (winHidden ? '<div class="sv-gact"><button class="sv-pill gold big" id="v-show" type="button">🏆 결과 다시 보기</button></div>' : '') +
+          '<div class="sv-gact"><p>총 ' + (r.result ? r.result.total : r.count) + '표 · 게임별 득표수는 구글 시트 votes 탭에 있어요</p>' +
           '<button class="sv-pill light sm" id="v-reopen" type="button">↻ 투표 다시 열기</button></div>';
-        aside = winHTML(r.result);
+        aside = winHidden ? '' : winHTML(r.result, true);
       }
       app.innerHTML = T.sceneHTML({
         page: 'vote', screen: true, kicker: 'Best Game Vote', title: '베스트 게임 투표', sub: sub,
-        art: ph === 'closed' ? '' : '<div class="sv-art sv-art--ballot" id="v-art">' + T.ballotSVG() + '</div>',
+        art: ph === 'closed' && !winHidden ? '' : '<div class="sv-art sv-art--ballot" id="v-art">' + T.ballotSVG() + '</div>',
         ground: ground, aside: aside
       });
       if (ph === 'open') {
@@ -271,6 +276,10 @@
       if (o) o.onclick = open;
       var re = document.getElementById('v-reopen');
       if (re) re.onclick = open;
+      var hide = document.getElementById('v-hide');
+      if (hide) hide.onclick = function () { winHidden = true; draw(info, false); };
+      var show = document.getElementById('v-show');
+      if (show) show.onclick = function () { winHidden = false; draw(info, true); }; // 다시 보기: 팡파르 · 색종이도 다시
       var cl = document.getElementById('v-close');
       if (cl) cl.onclick = function () {
         // 두 번 눌러 마감 (실수로 눌러도 바로 끝나지 않게)
@@ -287,7 +296,7 @@
         [0, 450, 900, 1350].forEach(function (t) { setTimeout(function () { YE.sfx.play('tick'); }, t); });
         var t0 = Date.now();
         act('voteClose').then(function (x) {
-          setTimeout(function () { closing = false; draw(x, true); }, Math.max(0, 1800 - (Date.now() - t0))); // 잠깐 뜸 들인 뒤 발표
+          setTimeout(function () { closing = false; winHidden = false; draw(x, true); }, Math.max(0, 1800 - (Date.now() - t0))); // 잠깐 뜸 들인 뒤 발표
         }, function () { closing = false; cl.disabled = false; cl.textContent = '투표 마감 · 결과 발표'; cl.classList.remove('armed'); });
       };
     }

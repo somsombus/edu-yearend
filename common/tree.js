@@ -190,48 +190,59 @@
     '<circle cx="130" cy="27" r="5.5" fill="#FBF8FA"/></g>' +
     SPARKS + '</svg>';
 
-  /* 산타 (선물 뽑기 화면 가운데, viewBox 320×360): 손 흔드는 산타 + 선물 자루
+  /* 산타 (선물 뽑기 화면 가운데, viewBox 320×360): 산타 옷을 입은 단국대 곰 + 선물 자루
+   * 파란 곰(검은 귀 · 하얀 주둥이 · 주황 볼 · 털 결) + 산타 모자 · 빨간 산타 옷 · 검은 허리띠 · 금색 버클
    * 관리자가 누르면 선물 번호를 뽑음 (움직임: 팔 흔들기 · 방울 까딱 · 누르면 '호호호' 점프) */
-  var SANTA_SVG = '<svg class="sv-santa" viewBox="0 0 320 360" aria-hidden="true">' +
-    '<ellipse cx="170" cy="346" rx="140" ry="12" fill="#2F435E" opacity=".18"/>' +
-    // 선물 자루 (오른쪽) + 삐져나온 선물
-    '<g transform="rotate(-10 251 216)"><rect x="236" y="198" width="30" height="34" rx="2" fill="#C8323C"/><rect x="248" y="198" width="6" height="34" fill="#F2C46D"/></g>' +
-    '<g transform="rotate(14 278 222)"><rect x="264" y="208" width="28" height="28" rx="2" fill="#33507F"/><rect x="275" y="208" width="6" height="28" fill="#F3E9D2"/></g>' +
-    '<path d="M214 236Q238 224 260 233Q283 242 306 228C318 258 321 302 304 324C290 343 238 343 221 323C205 302 205 264 214 236Z" fill="#9B6B47"/>' +
-    '<path d="M262 234Q284 242 306 228C318 258 321 302 304 324C296 335 281 340 265 340C288 316 293 272 262 234Z" fill="#7B5236" opacity=".6"/>' +
-    '<path d="M217 249Q262 263 309 244" fill="none" stroke="#E9C987" stroke-width="5" stroke-linecap="round"/>' +
-    // 장화 · 바지
-    '<rect x="98" y="318" width="40" height="24" rx="11" fill="#2A2228"/><rect x="146" y="318" width="40" height="24" rx="11" fill="#2A2228"/>' +
-    '<rect x="110" y="292" width="64" height="32" fill="#A8262F"/>' +
-    // 외투 · 털 장식 · 허리띠
-    '<path d="M142 184C190 184 210 228 210 270C210 298 194 310 142 310C90 310 74 298 74 270C74 228 94 184 142 184Z" fill="#C8323C"/>' +
-    '<path d="M168 190C196 202 210 236 210 270C210 296 196 308 160 310C184 290 190 236 168 190Z" fill="#A8262F" opacity=".5"/>' +
-    '<rect x="133" y="222" width="18" height="76" fill="#FBF8FA"/>' +
-    '<rect x="72" y="293" width="140" height="20" rx="10" fill="#FBF8FA"/>' +
-    '<rect x="76" y="257" width="132" height="16" rx="4" fill="#2A2228"/>' +
-    '<rect x="128" y="253" width="28" height="24" rx="4" fill="none" stroke="#F2C46D" stroke-width="5"/>' +
-    // 오른팔: 자루를 잡음
-    '<path d="M184 216Q208 228 220 248" fill="none" stroke="#C8323C" stroke-width="24" stroke-linecap="round"/>' +
-    '<circle cx="222" cy="252" r="13" fill="#FBF8FA"/><circle cx="228" cy="262" r="12" fill="#2F6B57"/>' +
-    // 왼팔: 손 흔들기
-    '<g class="arm"><path d="M100 214Q76 200 66 172" fill="none" stroke="#C8323C" stroke-width="24" stroke-linecap="round"/>' +
-    '<circle cx="64" cy="166" r="13" fill="#FBF8FA"/><circle cx="60" cy="150" r="12" fill="#2F6B57"/><circle cx="72" cy="146" r="5.5" fill="#2F6B57"/></g>' +
-    // 얼굴 · 수염
-    '<circle cx="142" cy="150" r="36" fill="#F6D2B8"/>' +
-    '<circle cx="117" cy="153" r="8" fill="#F59B9B" opacity=".55"/><circle cx="167" cy="153" r="8" fill="#F59B9B" opacity=".55"/>' +
-    '<path d="M122 141q7-7 14 0M148 141q7-7 14 0" fill="none" stroke="#3B2A22" stroke-width="3.2" stroke-linecap="round"/>' +
-    '<g fill="#E9E3EC"><circle cx="112" cy="172" r="17"/><circle cx="124" cy="193" r="19"/><circle cx="142" cy="205" r="21"/><circle cx="160" cy="193" r="19"/><circle cx="172" cy="172" r="17"/></g>' +
-    '<g fill="#FBF8FA"><circle cx="111" cy="168" r="16"/><circle cx="123" cy="189" r="18"/><circle cx="142" cy="200" r="20"/><circle cx="161" cy="189" r="18"/>' +
-    '<circle cx="173" cy="168" r="16"/><circle cx="142" cy="178" r="24"/></g>' +
-    '<path d="M142 166C134 156 118 156 109 166C119 175 134 175 142 168Z" fill="#fff" stroke="#E6DFE9" stroke-width="1.2"/>' +
-    '<path d="M142 166C150 156 166 156 175 166C165 175 150 175 142 168Z" fill="#fff" stroke="#E6DFE9" stroke-width="1.2"/>' +
-    '<circle cx="142" cy="157" r="8" fill="#EE9C8C"/><circle cx="139.5" cy="154.5" r="2.4" fill="#fff" opacity=".7"/>' +
-    // 모자 (방울은 까딱)
-    '<path d="M106 116C106 82 129 58 160 54C186 50 210 62 218 86C204 78 190 80 180 92C174 100 174 108 176 116Z" fill="#C8323C"/>' +
-    '<path d="M160 54C186 50 210 62 218 86C208 78 197 77 187 82C181 70 172 60 160 54Z" fill="#A8262F" opacity=".55"/>' +
-    '<rect x="100" y="108" width="84" height="24" rx="12" fill="#FBF8FA"/>' +
-    '<circle class="pom" cx="219" cy="90" r="13" fill="#FBF8FA"/>' +
-    '</svg>';
+  var SANTA_SVG = (function () {
+    var OL = '#1D1D1F', BL = '#9CB8D6', SH = '#7F9DBF', RD = '#D63B3E', RDD = '#A9262B', W = '#FFFFFF',
+      SK = '#F3E3C6', SKD = '#E0C9A2', GD = '#F2C14E', GR = '#4FA36A';
+    function ln(d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+    function sh(d, f, s) { return '<path d="' + d + '" fill="' + f + '" stroke="' + OL + '" stroke-width="' + (s || 2.6) + '" stroke-linejoin="round"/>'; }
+    function tube(d, c) { return ln(d, OL, 31) + ln(d, c, 26); } // 테두리 있는 굵은 팔 · 소매
+    function dot(x, y, r, f) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '" stroke="' + OL + '" stroke-width="2.6"/>'; }
+    var BODY = 'M140 56C181 56 199 86 202 122C205 160 214 196 219 236C224 274 214 300 186 304L94 304C66 300 56 274 61 236C66 196 75 160 78 122C81 86 99 56 140 56Z';
+    return '<svg class="sv-santa" viewBox="0 0 320 360" aria-hidden="true">' +
+      '<defs><clipPath id="sv-santa-coat"><path d="' + BODY + '"/></clipPath></defs>' +
+      '<ellipse cx="166" cy="348" rx="132" ry="9" fill="#2F435E" opacity=".18"/>' +
+      // 귀 (머리 뒤)
+      dot(92, 78, 12, OL) + dot(188, 78, 12, OL) +
+      // 오른팔: 자루를 잡음 (몸 뒤에서 나옴 · 빨간 소매 · 흰 소맷단)
+      tube('M204 200Q220 222 228 244', RD) + tube('M222 232L227 240', W) +
+      // 왼팔: 손 흔들기 (어깨를 축으로 바깥쪽으로 까딱)
+      '<g class="arm">' + tube('M84 196Q62 174 52 146', RD) + tube('M55 153L50 143', W) + dot(46, 131, 14, BL) + '</g>' +
+      // 다리 (털 그늘 · 발바닥 선)
+      sh('M98 286V330Q98 342 110 342H126Q137 342 137 331V286Z', BL) + sh('M145 286V331Q145 342 156 342H172Q184 342 184 330V286Z', BL) +
+      '<path d="M99.5 298H135.5V310H99.5ZM146.5 298H182.5V310H146.5Z" fill="' + SH + '"/>' + ln('M161 337q7 3 14 0', OL, 2) +
+      // 몸 + 산타 옷 (몸 모양대로 입힘: 빨간 옷 · 흰 앞단 · 검은 허리띠 · 흰 밑단)
+      '<path d="' + BODY + '" fill="' + BL + '"/>' +
+      '<g clip-path="url(#sv-santa-coat)"><rect x="40" y="150" width="200" height="160" fill="' + RD + '"/>' +
+      '<path d="M178 150C206 190 214 250 196 310H240V150Z" fill="' + RDD + '" opacity=".35"/>' +
+      '<rect x="133" y="160" width="14" height="130" fill="' + W + '"/><rect x="40" y="242" width="200" height="18" fill="#2A2526"/>' +
+      '<rect x="40" y="284" width="200" height="26" fill="' + W + '"/>' + ln('M40 284H240', OL, 2.4) + ln('M40 242H240M40 260H240', OL, 2) + '</g>' +
+      '<rect x="128" y="239" width="24" height="24" rx="4" fill="none" stroke="' + GD + '" stroke-width="5"/>' +
+      '<path d="' + BODY + '" fill="none" stroke="' + OL + '" stroke-width="2.6"/>' +
+      // 선물 자루 (오른쪽): 삐져나온 선물 → 주름진 입구 · 자루 → 빨간 끈 → 자루를 잡은 손
+      '<g transform="rotate(-12 241 211)">' + sh('M226 196H256V226H226Z', GR) + '<rect x="238" y="196" width="6" height="30" fill="' + RD + '"/></g>' +
+      '<g transform="rotate(10 272 204)">' + sh('M258 190H286V218H258Z', GD) + '<rect x="269" y="190" width="6" height="28" fill="' + RD + '"/></g>' +
+      sh('M234 240C226 232 224 222 230 214C236 218 244 218 250 212C256 218 264 218 270 212C276 218 284 218 290 214C296 224 294 234 286 240Z', SK) +
+      sh('M232 238C206 258 200 300 210 326C218 342 240 346 262 346C286 346 304 338 310 318C318 292 310 258 288 238Z', SK) +
+      '<path d="M292 250C306 270 310 298 304 318C299 332 288 339 272 343C292 326 298 292 292 256Z" fill="' + SKD + '"/>' +
+      sh('M229 236Q260 248 291 236L292 246Q260 258 228 246Z', RD, 2.2) + dot(230, 244, 13, BL) +
+      // 흰 털 깃
+      sh('M70 160Q140 184 210 160L212 177Q140 203 68 177Z', W) +
+      // 얼굴: 눈썹 · 눈 · 주황 볼 · 하얀 주둥이 · 코 · 입
+      ln('M113 98Q119 92 127 93M153 93Q161 92 167 98', OL, 2.4) +
+      '<circle cx="122" cy="108" r="4.6" fill="' + OL + '"/><circle cx="158" cy="108" r="4.6" fill="' + OL + '"/>' +
+      '<circle cx="103" cy="128" r="5.5" fill="#F26B21"/><circle cx="177" cy="128" r="5.5" fill="#F26B21"/>' +
+      '<path d="M120 129C120 117 130 115 140 119C150 115 160 117 160 129C160 141 151 147 140 147C129 147 120 141 120 129Z" fill="' + W + '"/>' +
+      '<path d="M133 124Q140 120 147 124Q146 131 140 133Q134 131 133 124Z" fill="' + OL + '"/>' + ln('M135 138Q140 143 145 138', OL, 2.2) +
+      // 산타 모자 (두 귀 사이에 얹음 · 방울은 까딱)
+      sh('M106 72C104 44 124 24 152 22C182 20 206 32 222 52C210 50 196 54 188 62C182 66 180 70 178 72Z', RD) +
+      '<path d="M152 22C182 20 206 32 222 52C210 50 196 54 188 62C186 46 172 32 152 22Z" fill="' + RDD + '" opacity=".45"/>' +
+      '<rect x="100" y="66" width="86" height="20" rx="10" fill="' + W + '" stroke="' + OL + '" stroke-width="2.6" transform="rotate(-3 143 76)"/>' +
+      '<g class="pom">' + dot(223, 55, 11, W) + '</g>' +
+      '</svg>';
+  })();
 
   // 베스트 게임 우승 트로피
   var CUP_SVG = '<svg class="cup" viewBox="0 0 64 64" aria-hidden="true">' +
@@ -465,6 +476,12 @@
   }
 
   function footHTML() { return '<footer class="sv-foot">단국대학교 교육혁신원 · 2026 Year “End Game”</footer>'; }
+
+  /* 작은 닫기 [×] 버튼 (큰 화면 결과 카드 · 선물 명단) */
+  var X_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  function closeBtn(id, label) {
+    return '<button class="sv-x" id="' + id + '" type="button" aria-label="' + label + '" title="닫기">' + X_ICON + '</button>';
+  }
 
   /* 효과음 켜기/끄기 버튼 (게임 화면의 🔊 버튼과 같은 설정) */
   function bindSound() {
@@ -748,7 +765,7 @@
     heroHTML: heroHTML, writeHTML: writeHTML, footHTML: footHTML, topHTML: topHTML, sceneHTML: sceneHTML,
     navHTML: function (active) { return topHTML(active === 'tree' ? 'tree' : 'main'); }, // 예전 이름
     bindNav: bindNav, bindSound: bindSound, intro: intro, mount: mount, decorate: decorate,
-    toast: toast, confetti: confetti, tune: tune,
+    toast: toast, confetti: confetti, tune: tune, closeBtn: closeBtn,
     TREE_SVG: TREE_SVG, PINE_SVG: PINE_SVG, FULL_PINE_SVG: FULL_PINE_SVG, LOGO_SVG: LOGO_SVG, ICON: ICON,
     GIFT_SVG: GIFT_SVG, WRAPS: WRAPS, MINI_TREE_SVG: MINI_TREE_SVG,
     ballotSVG: ballotSVG, DRAWBOX_SVG: DRAWBOX_SVG, SANTA_SVG: SANTA_SVG, CUP_SVG: CUP_SVG

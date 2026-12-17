@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0F1A33">
 <title>선물 뽑기 · 교육혁신원 2026 Year “End Game”</title>
-<script src="common/ye.js?v=6"></script>
-<script src="common/tree.js?v=6"></script>
+<script src="common/ye.js?v=7"></script>
+<script src="common/tree.js?v=7"></script>
 <!-- '눈 내리는 마을' 테마: 선물 뽑기 (휴대폰 · 프로젝터 큰 화면 ?screen=1 공용) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
   href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="common/village.css?v=6">
+<link rel="stylesheet" href="common/village.css?v=7">
 </head>
 <body class="sv">
 <main id="app"></main>
@@ -28,6 +28,7 @@
   var SCREEN = YE.param('screen') === '1';
   var NO_COLORS = ['#C8323C', '#2F6B57', '#33507F', '#D49A3A', '#76507E', '#2D7480'];
   var info = null, boardKey = null, busy = false, armT = null, bubbleT = null, lastHTML = {};
+  var boardOff = false; // 큰 화면: 선물 명단을 [×]로 닫아 둠 → 산타가 가운데로 · [결과 다시 보기] (이 화면에서만)
 
   document.body.className = SCREEN ? 'sv sv-screen' : 'sv';
   if (SCREEN) document.title = '선물 뽑기 — 큰 화면'; else T.intro();
@@ -49,7 +50,7 @@
       '<p class="sv-nextpart"><a class="sv-more" href="games.html">← 미니게임 목록</a></p></div></section>' + T.footHTML();
   }
   T.bindNav();
-  var santa = document.getElementById('santa');
+  var santa = document.getElementById('santa'), hero = app.querySelector('.sv-hero');
   if (SCREEN) { // "한 번 클릭하면 종소리가 켜져요" 안내
     var hint = document.getElementById('yt-snd-hint');
     var drawHint = function () { hint.hidden = !(YE.sfx.locked() && !YE.sfx.muted); };
@@ -113,7 +114,8 @@
     var el = document.getElementById('d-board'), html;
     if (r.done) {
       var step = mode === 'reveal' ? 85 : mode === 'soft' ? 22 : 0;
-      html = '<div class="sv-board-head"><b>Santa’s Gift List</b><span>선물 ' + r.list.length + '개</span></div>' +
+      html = '<div class="sv-board-head"><b>Santa’s Gift List</b><span>선물 ' + r.list.length + '개</span>' +
+        (SCREEN && r.admin ? T.closeBtn('d-hide', '선물 명단 닫기') : '') + '</div>' +
         tagsHTML(r, r.list, step > 0, step);
     } else if (r.admin && r.attend) {
       var blanks = []; for (var i = 0; i < r.attend; i++) blanks.push(null);
@@ -146,11 +148,15 @@
         ? (r.attendError ? '<p class="ye-err">' + esc(r.attendError) + '</p>'
           : '<p>산타를 누르면 참석자 <b>' + (r.attend || 0) + '명</b>의 선물 번호가 정해져요</p>')
         : '<p>사회자가 산타를 부르면 선물 번호가 나와요.<br>이 화면에서 잠시 기다려 주세요.</p><div class="sv-wait" aria-hidden="true"><i></i><i></i><i></i></div>';
+    } else if (SCREEN && boardOff) { // 명단을 닫아 둔 동안
+      html = '<div class="sv-gact"><button class="sv-pill gold big" id="d-show" type="button">🎁 결과 다시 보기</button></div>';
     } else { // 휴대폰은 '내 선물 번호' 카드가 같은 안내를 하므로 큰 화면에만
       html = (SCREEN ? '<p>내 이름 옆 번호의 선물을 가져가세요 🎁</p>' : '') +
         (r.admin ? '<div class="sv-gact"><button class="sv-pill light sm" id="d-again" type="button">↻ 다시 뽑기</button></div>' : '');
     }
     put('d-msg', html);
+    var show = document.getElementById('d-show');
+    if (show) show.onclick = function () { boardOff = false; render(info, 'reveal'); }; // 다시 보기: 한 장씩 뒤집히며 · 팡파르 · 색종이
     var again = document.getElementById('d-again');
     if (again) again.onclick = function () {
       if (!again.classList.contains('armed')) {
@@ -172,6 +178,8 @@
       if (prev.done) T.toast('선물 번호를 다시 뽑았어요');
     }
     if (!mode && r.done && !prev) mode = 'soft';
+    if (mode === 'reveal' || !r.done) boardOff = false; // 새로 뽑았거나 다시 보기 → 명단을 펼침
+    if (SCREEN) hero.classList.toggle('board-off', boardOff);
     santa.classList.toggle('can', r.admin && !r.done);
     santa.setAttribute('aria-label', r.admin && !r.done ? '산타를 눌러 선물 번호 뽑기' : '산타');
     put('d-adm', !SCREEN && r.admin ? '<p class="sv-adm"><a class="ye-btn sm outline" href="draw.html?screen=1">🖥 선물 뽑기 큰 화면</a></p>' : '');
@@ -211,6 +219,13 @@
       if (info) setTimeout(function () { lastHTML['d-msg'] = null; render(info); }, 4000);
     });
   }
+  /* 큰 화면 명단의 [×]: 명단을 접고 산타가 가운데에서 인사 */
+  document.getElementById('d-board').addEventListener('click', function (e) {
+    if (!info || !e.target.closest('#d-hide')) return;
+    boardOff = true;
+    render(info);
+    hop(); bubble('메리 크리스마스!', 2600);
+  });
   santa.onclick = function () {
     YE.sfx.unlock();
     if (!info) return;
