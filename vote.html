@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0F1A33">
+<title>베스트 게임 투표 · 교육혁신원 2026 Year “End Game”</title>
+<script src="common/ye.js?v=6"></script>
+<script src="common/tree.js?v=6"></script>
+<script src="common/qrcode.js?v=6"></script>
+<!-- '눈 내리는 마을' 테마: 베스트 게임 투표 (휴대폰 투표 · 프로젝터 큰 화면 ?screen=1 공용) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
+  href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="common/village.css?v=6">
+</head>
+<body class="sv">
+<main id="app"></main>
+<script>
+/* 베스트 게임 투표
+ *  - 휴대폰: 투표가 열리면 게임 목록(테스트 게임 · 내 게임 제외)에서 하나를 골라 [투표 완료] → 1인 1표
+ *  - 큰 화면(?screen=1, 관리자): [투표 시작] → QR · 투표 수 → [투표 마감] → 베스트 게임 한 개 발표
+ *  - 동점이면 그 표 수에 먼저 도달한 게임이 우승 (게임 점수 동점 규칙과 같음) · 게임별 득표수는 votes 시트에 기록 */
+(function () {
+  if (!YE.auth.token) return YE.goLogin();
+  var app = document.getElementById('app'), esc = YE.esc, T = YETree;
+  var SCREEN = YE.param('screen') === '1';
+  var info = null, view = '', lastHTML = {};
+
+  /* 내용이 바뀐 곳만 다시 그림 */
+  function put(id, html) {
+    if (lastHTML[id] === html) return;
+    lastHTML[id] = html;
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  }
+  function titleOf(r, id) {
+    var g = r.games.filter(function (x) { return x.id === id; })[0];
+    return g ? g.title : '';
+  }
+  function winHTML(res, closedNow) {
+    if (!res || !res.id) {
+      return '<div class="sv-winwrap"><div class="sv-win none">' + T.CUP_SVG +
+        '<p class="k">Best Game</p><h2>아직 표가 없어요</h2><p class="by">투표한 사람이 없어 우승 게임을 정하지 못했어요.</p></div></div>';
+    }
+    return '<div class="sv-winwrap"><div class="sv-win">' + T.CUP_SVG +
+      '<p class="k">2026 Best Game</p>' +
+      '<h2>' + esc(res.title) + '</h2>' +
+      '<p class="by">제작 <b>' + esc(res.creator) + '</b></p>' +
+      '<span class="vt">' + res.votes + '표 · 총 ' + res.total + '표</span>' +
+      (res.tie ? '<p class="tie">같은 표 수의 게임이 있었어요 · 그 표 수에 먼저 도달한 게임이 우승</p>' : '') +
+      '</div></div>';
+  }
+
+  if (SCREEN) screen(); else phone();
+
+  /* =================================================================
+   * 휴대폰
+   * ================================================================= */
+  function phone() {
+    var pick = '', sending = false;
+    T.intro(); // 첫 방문 인사 (세션당 한 번)
+    app.innerHTML = T.sceneHTML({
+      page: 'vote', kicker: 'Best Game Vote', title: '베스트 게임',
+      sub: '오늘 가장 즐거웠던 게임에 한 표를 주세요',
+      art: '<div class="sv-art sv-art--ballot" id="v-art">' + T.ballotSVG() + '</div>',
+      ground: '<div id="v-adm"></div><div id="v-gift"></div><div id="v-main" class="sv-vwrap"><p class="sv-vnote">불러오는 중…</p></div>' +
+        '<p class="sv-nextpart"><a class="sv-more" href="games.html">← 미니게임 목록</a></p>'
+    }) + T.footHTML();
+    var bar = document.createElement('div');
+    bar.className = 'sv-vbar'; bar.hidden = true;
+    bar.innerHTML = '<p id="v-pick">게임을 하나 골라 주세요</p><button class="sv-pill dark" id="v-send" type="button" disabled>투표 완료</button>';
+    document.body.appendChild(bar);
+    T.bindNav();
+
+    document.getElementById('v-main').addEventListener('click', function (e) {
+      var b = e.target.closest('.sv-vitem[data-id]');
+      if (!b || sending) return;
+      pick = b.dataset.id;
+      Array.prototype.forEach.call(this.querySelectorAll('.sv-vitem[data-id]'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      YE.sfx.play('good');
+      drawBar();
+    });
+    document.getElementById('v-send').onclick = send;
+
+    function drawBar(err) {
+      var p = document.getElementById('v-pick'), btn = document.getElementById('v-send');
+      var t = pick && info ? titleOf(info, pick) : '';
+      p.className = err ? 'ye-err' : '';
+      p.innerHTML = err ? esc(err) : t ? '고른 게임 · <b>' + esc(t) + '</b>' : '게임을 하나 골라 주세요';
+      btn.disabled = !t || sending;
+      btn.className = 'sv-pill ' + (t ? 'red' : 'dark');
+      btn.textContent = sending ? '투표하는 중…' : '투표 완료';
+    }
+    function showBar(on) {
+      bar.hidden = !on;
+      document.body.classList.toggle('has-vbar', on);
+    }
+
+    function send() {
+      if (!pick || sending) return;
+      sending = true; drawBar();
+      YE.apiRetry('voteSubmit', { gameId: pick }, 3).then(function (r) {
+        sending = false;
+        var svg = document.querySelector('#v-art .sv-ballot');
+        if (svg) { svg.classList.remove('drop'); void svg.getBoundingClientRect(); svg.classList.add('drop'); setTimeout(function () { svg.classList.remove('drop'); }, 1400); }
+        YE.sfx.play('chime', 3);
+        render(r);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, function (e) {
+        sending = false; drawBar(e.message);
+        poller.now(); // 마감됐으면 바로 결과 화면으로
+      });
+    }
+
+    function itemHTML(g, view) {
+      return '<button class="sv-vitem' + (view ? ' view' : '') + '" type="button"' + (view ? ' tabindex="-1"' : ' data-id="' + esc(g.id) + '" aria-pressed="' + (g.id === pick) + '"') + '>' +
+        (view ? '' : '<i class="ck" aria-hidden="true"></i>') +
+        '<span class="tx"><b>' + esc(g.title) + '</b>' + (g.desc ? '<em>' + esc(g.desc) + '</em>' : '') + '<small>제작 ' + esc(g.creator) + '</small></span></button>';
+    }
+
+    function drawMain(r) {
+      var cands = r.games.filter(function (g) { return !g.mine; });
+      var mine = r.games.filter(function (g) { return g.mine; });
+      var mineNote = mine.length ? '<p class="sv-vnote">내가 만든 게임(' + mine.map(function (g) { return esc(g.title); }).join(', ') + ')은 목록에서 빠져 있어요.</p>' : '';
+      var html;
+      if (r.phase === 'idle') {
+        html = '<div class="sv-card sv-msg"><h3>투표가 곧 시작돼요</h3>' +
+          '<p>사회자가 투표를 열면 이 화면에서 바로 고를 수 있어요.<br>화면을 켜 둔 채 잠시 기다려 주세요.</p>' +
+          '<div class="sv-wait" aria-hidden="true"><i></i><i></i><i></i></div></div>' +
+          (cands.length ? '<div class="sv-vsec"><p>후보 게임 ' + cands.length + '개 · 미리 살펴보세요</p><div class="sv-vlist">' +
+            cands.map(function (g) { return itemHTML(g, true); }).join('') + '</div></div>' : '');
+        showBar(false);
+      } else if (r.phase === 'open' && !r.myVote) {
+        if (pick && !cands.some(function (g) { return g.id === pick; })) pick = '';
+        html = cands.length
+          ? '<div class="sv-vhead"><b>한 게임을 골라 주세요</b><span>1인 1표 · 투표한 뒤에는 바꿀 수 없어요</span></div>' +
+            '<div class="sv-vlist">' + cands.map(function (g) { return itemHTML(g, false); }).join('') + '</div>' + mineNote
+          : '<div class="sv-card sv-msg"><h3>투표할 수 있는 게임이 없어요</h3><p>후보 게임이 모두 내가 만든 게임이에요.</p></div>';
+        showBar(cands.length > 0);
+        drawBar();
+      } else if (r.phase === 'open') {
+        html = '<div class="sv-card sv-msg"><div class="ico">' + T.ballotSVG() + '</div><h3>투표 완료!</h3>' +
+          '<p><b>' + esc(titleOf(r, r.myVote)) + '</b>에 한 표를 넣었어요.</p>' +
+          '<p class="sm">결과는 사회자 화면에서 발표돼요. 이 화면에서 기다리면 결과가 나와요.</p>' +
+          '<div class="sv-wait" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+        showBar(false);
+      } else {
+        html = winHTML(r.result) +
+          '<p class="sv-vnote">투표가 마감됐어요' + (r.myVote ? ' · 내가 고른 게임: <b>' + esc(titleOf(r, r.myVote)) + '</b>' : '') + '</p>';
+        showBar(false);
+      }
+      put('v-main', html);
+    }
+
+    function render(r) {
+      var prev = info;
+      info = r;
+      put('v-adm', r.admin ? '<p class="sv-adm"><a class="ye-btn sm outline" href="vote.html?screen=1">🖥 투표 진행 화면</a></p>' : '');
+      put('v-gift', r.draw && r.draw.done
+        ? '<p style="margin:0 0 16px"><a class="sv-live green" href="draw.html">🎁 <b>' + (r.draw.myNo ? '내 선물은 ' + r.draw.myNo + '번' : '선물 번호가 나왔어요') + '</b><i>명단 보기</i></a></p>' : '');
+      document.getElementById('v-art').classList.toggle('live', r.phase === 'open' && !r.myVote);
+      var key = r.phase + '|' + r.id + '|' + (r.myVote || '') + '|' + (r.phase === 'closed' ? JSON.stringify(r.result) : r.games.map(function (g) { return g.id; }).join(','));
+      if (key === view) return;
+      view = key;
+      drawMain(r);
+      // 보고 있는 동안 투표가 열리거나 결과가 나오면 소리 (화면을 한 번 터치한 뒤부터)
+      if (prev && prev.phase !== r.phase) {
+        if (r.phase === 'open') YE.sfx.play('open');
+        if (r.phase === 'closed') { T.tune('fanfare'); T.confetti(60); }
+      }
+    }
+
+    /* 대기 중 5초 · 고르는 중 10초(마감 알아채기) · 투표 뒤 6초(결과 기다림) · 마감 뒤 20초 */
+    function gap() {
+      if (!info || info.phase === 'idle') return 5000;
+      if (info.phase === 'open') return info.myVote ? 6000 : 10000;
+      return 20000;
+    }
+    var poller = YE.every(function () {
+      return YE.api('voteInfo').then(render, function (e) { put('v-main', '<p class="ye-err ye-center">' + esc(e.message) + '</p>'); view = ''; });
+    }, gap);
+  }
+
+  /* =================================================================
+   * 프로젝터 큰 화면 (관리자)
+   * ================================================================= */
+  function screen() {
+    document.title = '베스트 게임 투표 — 큰 화면';
+    document.body.className = 'sv sv-screen';
+    var url = YE.BASE + 'vote.html', lastCount = -1, armT = null, busy = false, closing = false, poller = null;
+
+    var auto = YE.param('open') === '1';
+    if (auto) history.replaceState(null, '', 'vote.html?screen=1'); // 새로고침해도 다시 열지 않게
+    YE.api('voteInfo').then(function (r) {
+      if (!r.admin) throw new Error('투표 진행 화면은 관리자만 열 수 있어요.');
+      return auto && r.phase === 'idle' ? YE.api('voteOpen') : r;
+    }).then(function (r) {
+      draw(r, false);
+      poller = YE.every(function () {
+        return YE.api('voteInfo').then(function (x) { if (!closing) draw(x, false); }); // 마감 발표 뜸 들이는 동안은 건너뜀
+      }, function () {
+        return !info || info.phase === 'open' ? 2500 : info.phase === 'idle' ? 5000 : 15000;
+      });
+    }, function (e) {
+      app.innerHTML = '<p class="ye-err ye-center" style="padding:20vh 20px 0;color:#fff">' + esc(e.message) + '</p>';
+      document.body.style.background = '#0F1A33';
+    });
+
+    function act(action) {
+      if (busy) return new Promise(function () {}); // 처리 중에 또 누르면 무시
+      busy = true;
+      return YE.api(action).then(function (r) { busy = false; return r; }, function (e) { busy = false; alert(e.message); throw e; });
+    }
+
+    function draw(r, reveal) {
+      var prev = info;
+      info = r;
+      var key = r.phase + '|' + (r.phase === 'closed' ? JSON.stringify(r.result) : '');
+      if (key !== view) {
+        view = key;
+        build(r);
+        if (reveal || (prev && prev.phase === 'open' && r.phase === 'closed')) { T.tune('fanfare'); T.confetti(90); }
+        else if (prev && prev.phase === 'idle' && r.phase === 'open') YE.sfx.play('open');
+        lastCount = -1;
+      }
+      // 투표 수: 늘어날 때마다 투표용지가 투표함에 쏙
+      var c = document.getElementById('v-count');
+      if (c) {
+        if (lastCount >= 0 && r.count > lastCount) {
+          var svg = document.querySelector('#v-art .sv-ballot');
+          if (svg) { svg.classList.remove('drop'); void svg.getBoundingClientRect(); svg.classList.add('drop'); setTimeout(function () { svg.classList.remove('drop'); }, 1400); }
+          YE.sfx.play('chime', r.count);
+          c.innerHTML = '<span class="sv-bump">' + r.count + '명</span>';
+        } else if (lastCount !== r.count) c.textContent = r.count + '명';
+        lastCount = r.count;
+      }
+    }
+
+    function build(r) {
+      var ph = r.phase, real = r.games;
+      var sub = ph === 'idle' ? '투표를 시작하면 QR이 나타나요' : ph === 'open' ? 'QR을 찍고 가장 즐거웠던 게임에 한 표!' : '2026 Year “End Game” 베스트 게임';
+      var ground, aside = '';
+      if (ph === 'idle') {
+        ground = '<div class="sv-gact"><button class="sv-pill red big" id="v-open" type="button">🗳 투표 시작</button>' +
+          '<p>후보 게임 ' + real.length + '개 · 테스트 게임 제외 · 1인 1표</p></div>';
+      } else if (ph === 'open') {
+        ground = '<div class="sv-cands">' + real.map(function (g) { return '<span>' + esc(g.title) + '<small>' + esc(g.creator) + '</small></span>'; }).join('') + '</div>' +
+          '<div class="sv-gact"><button class="sv-pill dark big" id="v-close" type="button">투표 마감 · 결과 발표</button></div>';
+        aside = '<aside class="sv-qrcard"><div class="ye-qr" id="qr"></div><b>QR 찍고 투표하기</b><p><b id="v-count">' + r.count + '명</b> 투표 완료</p></aside>';
+      } else {
+        ground = '<div class="sv-gact"><p>총 ' + (r.result ? r.result.total : r.count) + '표 · 게임별 득표수는 구글 시트 votes 탭에 있어요</p>' +
+          '<button class="sv-pill light sm" id="v-reopen" type="button">↻ 투표 다시 열기</button></div>';
+        aside = winHTML(r.result);
+      }
+      app.innerHTML = T.sceneHTML({
+        page: 'vote', screen: true, kicker: 'Best Game Vote', title: '베스트 게임 투표', sub: sub,
+        art: ph === 'closed' ? '' : '<div class="sv-art sv-art--ballot" id="v-art">' + T.ballotSVG() + '</div>',
+        ground: ground, aside: aside
+      });
+      if (ph === 'open') {
+        try {
+          var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+          document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+        } catch (e) { document.getElementById('qr').textContent = url; }
+      }
+      bindSound();
+      var open = function () { act('voteOpen').then(function (x) { draw(x, false); }, function () {}); }; // 실패하면 act가 알림창을 띄움
+      var o = document.getElementById('v-open');
+      if (o) o.onclick = open;
+      var re = document.getElementById('v-reopen');
+      if (re) re.onclick = open;
+      var cl = document.getElementById('v-close');
+      if (cl) cl.onclick = function () {
+        // 두 번 눌러 마감 (실수로 눌러도 바로 끝나지 않게)
+        if (!cl.classList.contains('armed')) {
+          cl.classList.add('armed'); cl.textContent = '한 번 더 누르면 마감돼요';
+          clearTimeout(armT); armT = setTimeout(function () { cl.classList.remove('armed'); cl.textContent = '투표 마감 · 결과 발표'; }, 4000);
+          return;
+        }
+        clearTimeout(armT);
+        closing = true;
+        cl.disabled = true; cl.textContent = '두근두근… 표를 세는 중';
+        var art = document.getElementById('v-art');
+        if (art) art.classList.add('sv-shake');
+        [0, 450, 900, 1350].forEach(function (t) { setTimeout(function () { YE.sfx.play('tick'); }, t); });
+        var t0 = Date.now();
+        act('voteClose').then(function (x) {
+          setTimeout(function () { closing = false; draw(x, true); }, Math.max(0, 1800 - (Date.now() - t0))); // 잠깐 뜸 들인 뒤 발표
+        }, function () { closing = false; cl.disabled = false; cl.textContent = '투표 마감 · 결과 발표'; cl.classList.remove('armed'); });
+      };
+    }
+
+    // 효과음 버튼 + "한 번 클릭하면 종소리가 켜져요" 안내
+    function bindSound() {
+      T.bindSound();
+      var hint = document.getElementById('yt-snd-hint');
+      if (!hint) return;
+      var drawHint = function () { hint.hidden = !(YE.sfx.locked() && !YE.sfx.muted); };
+      drawHint();
+      document.addEventListener('pointerdown', function () { setTimeout(drawHint, 300); }, { once: true });
+    }
+  }
+})();
+</script>
+</body>
+</html>

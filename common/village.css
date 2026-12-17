@@ -367,3 +367,245 @@ body.sv .sv-hero--screen .sv-tree .yt-light.spot::after { content: ''; position:
   .sv-gift.live .sv-box .spark, .sv-gift.opening .sv-box .lid, .sv-quote.flip, .sv-live,
   body.sv .sv-hero--screen .sv-tree .yt-light.spot::after { animation: none !important; }
 }
+
+/* =====================================================================
+ * 베스트 게임 투표 · 선물 뽑기 (12/17)
+ *  - 미니게임 화면의 마지막 두 상자: 투표함(아이보리 · 빨간 띠 · 호랑가시) · 선물 뽑기 상자(초록 · 번호표 · 산타 모자)
+ *  - vote.html: 휴대폰 투표 · ?screen=1 프로젝터 (QR · 투표 수 · 우승 발표)
+ *  - draw.html: 산타를 누르면 선물 번호 발표 · ?screen=1 프로젝터 (왼쪽 산타 · 오른쪽 선물 명단)
+ * ===================================================================== */
+
+/* ---------- 마지막 두 상자 ---------- */
+.sv-gift.special .sv-gift-no { color: #A8741B; }
+.sv-gift.glow .sv-gift-art { background: radial-gradient(42% 48% at 50% 56%, rgba(255, 206, 120, .55), rgba(255, 206, 120, 0) 70%),
+  radial-gradient(140% 55% at 50% 108%, #F7F3F6 0 47.5%, rgba(247, 243, 246, 0) 49%), linear-gradient(180deg, #1E2F50, #4C6490); }
+.sv-gift.glow .sv-box .spark { opacity: 1; animation: sv-spark 1.4s ease-in-out infinite alternate; }
+.sv-gift .by b { color: var(--sv-red); font-weight: 700; }
+.sv-badge.gold { background: #F2C46D; color: #3B2A12; }
+.sv-badge.red { background: var(--sv-red); color: #fff; }
+.sv-dots i.sp { background: rgba(168, 116, 27, .38); }
+.sv-dots i.sp.on { background: #A8741B; }
+.sv-dots i.sp.live, .sv-dots i.sp.live.on { background: var(--sv-red); }
+
+/* 투표용지: 투입구로 들어갔다가 새 용지가 내려옴 (상자 안으로 들어간 부분은 잘려서 안 보임) */
+.sv-gift.live .sv-ballot .paper, .sv-art--ballot.live .sv-ballot .paper { animation: sv-vote-in 2.8s ease-in-out infinite; }
+.sv-ballot.drop .paper { animation: sv-vote-in 1.3s ease-in-out 1 both !important; }
+.sv-gift.glow .sv-drawbox .hat { transform-box: fill-box; transform-origin: 15% 95%; animation: sv-hat 1.6s ease-in-out infinite alternate; }
+@keyframes sv-vote-in { 0%, 16% { transform: translateY(0); opacity: 1; } 55% { transform: translateY(38px); opacity: 1; }
+  56% { transform: translateY(-26px); opacity: 0; } 82%, 100% { transform: translateY(0); opacity: 1; } }
+@keyframes sv-hat { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+
+/* 지금 투표 · 선물 번호 바로가기 (초록 = 선물 번호) */
+.sv-live.green { background: #2F6B57; box-shadow: 0 14px 28px -14px rgba(47, 107, 87, .85); }
+.sv-live.green i { color: #2F6B57; }
+
+/* ---------- 투표 · 선물 뽑기 화면: 하늘 · 마을 · 가운데 그림 ---------- */
+/* 눈밭 안에 누르는 목록이 있어서, 포커스·스크롤 때문에 하늘·마을이 옆으로 밀리지 않게 (clip을 모르는 브라우저는 hidden) */
+.sv-scene { overflow: clip; }
+.sv-scene:not(.sv-hero--screen) { display: flow-root; }
+.sv-scene .sv-stage { height: clamp(180px, 28svh, 300px); }
+.sv-hero--draw .sv-stage { height: clamp(250px, 40svh, 440px); }
+.sv-scene .sv-ground { padding-bottom: 34px; }
+.sv-scene .sv-adm { margin: 4px 0 14px; }
+.sv-art { position: absolute; left: 50%; bottom: 0; z-index: 5; height: 80%; transform: translateX(-50%); }
+.sv-art > svg { display: block; width: 100%; height: 100%; margin: 0; overflow: visible; }
+.sv-art--ballot { bottom: 1%; height: 76%; aspect-ratio: 140 / 120; }
+.sv-art--santa { height: 97%; aspect-ratio: 320 / 360; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.sv-art--santa.can { cursor: pointer; }
+.sv-art--santa:focus-visible { outline: 2px solid var(--sv-gold); outline-offset: 6px; border-radius: 24px; }
+/* 관리자: 누를 수 있는 산타 뒤로 은은한 금빛 */
+.sv-art--santa .ring { position: absolute; left: 44%; top: 46%; width: 92%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
+  pointer-events: none; opacity: 0; background: radial-gradient(closest-side, rgba(255, 220, 150, .62), rgba(255, 220, 150, 0)); transition: opacity .4s; }
+.sv-art--santa.can .ring { opacity: 1; animation: sv-glow 1.4s ease-in-out infinite alternate; }
+.sv-santa { position: relative; transform-origin: 50% 100%; }
+.sv-santa .arm { transform-origin: 100px 214px; animation: sv-wave 1.8s ease-in-out infinite; }
+.sv-santa .pom { transform-box: fill-box; transform-origin: center; animation: sv-bob 2.2s ease-in-out infinite; }
+.sv-art--santa.ho .sv-santa { animation: sv-ho 1.1s ease; }
+.sv-art--santa.ho .sv-santa .arm { animation-duration: .45s; }
+.sv-bubble { position: absolute; z-index: 2; left: 66%; top: 3%; width: max-content; max-width: 10em; padding: 9px 15px; border-radius: 18px 18px 18px 5px;
+  background: #fff; color: var(--sv-ink); font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; word-break: keep-all;
+  box-shadow: 0 12px 26px -12px rgba(6, 12, 30, .6); animation: sv-pop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+.sv-bubble[hidden] { display: none; }
+@media (max-width: 520px) { .sv-bubble { left: auto; right: -2%; top: 0; max-width: 9em; } } /* 휴대폰: 산타 오른쪽 끝에 맞춰 화면 밖으로 나가지 않게 */
+@keyframes sv-wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(14deg); } }
+@keyframes sv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@keyframes sv-ho { 0%, 100% { transform: none; } 18% { transform: translateY(-7%) scale(1.03); } 36% { transform: none; } 54% { transform: translateY(-4%); } 72% { transform: none; } }
+@keyframes sv-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* 안내 카드 (투표 대기 · 투표 완료 · 선물 번호 대기) */
+.sv-msg { max-width: 520px; margin: 0 auto; padding: 24px 22px 22px; text-align: center; }
+.sv-msg .ico { width: 92px; margin: 0 auto 4px; }
+.sv-msg .ico svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sv-msg h3 { margin: 0 0 8px; font-family: var(--sv-serif); font-weight: 500; font-synthesis: none; font-size: 24px; line-height: 1.3; color: var(--sv-ink); }
+.sv-msg p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--sv-ink2); word-break: keep-all; }
+.sv-msg p + p { margin-top: 8px; }
+.sv-msg .sm { font-size: 12.5px; color: var(--sv-ink3); }
+.sv-msg b { color: var(--sv-ink); }
+.sv-wait { display: inline-flex; gap: 6px; margin-top: 14px; }
+.sv-wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--sv-red); animation: sv-dot 1.2s ease-in-out infinite; }
+.sv-wait i:nth-child(2) { animation-delay: .2s; background: var(--sv-gold); }
+.sv-wait i:nth-child(3) { animation-delay: .4s; background: #2F6B57; }
+@keyframes sv-dot { 0%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-6px); opacity: 1; } }
+
+/* ---------- 휴대폰 투표: 게임 고르기 → [투표 완료] ---------- */
+.sv-vwrap { max-width: 560px; margin: 0 auto; text-align: left; }
+.sv-vhead { margin: 0 0 14px; text-align: center; }
+.sv-vhead b { display: block; font-family: var(--sv-serif); font-weight: 500; font-synthesis: none; font-size: 23px; line-height: 1.3; color: var(--sv-ink); }
+.sv-vhead span { display: block; margin-top: 4px; font-size: 13px; color: var(--sv-ink3); }
+.sv-vlist { display: grid; gap: 10px; }
+.sv-vitem { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; padding: 15px 16px;
+  border: 2px solid transparent; border-radius: 18px; background: #fff; color: var(--sv-ink); font: inherit; text-align: left;
+  cursor: pointer; touch-action: manipulation; box-shadow: 0 16px 32px -24px rgba(47, 67, 94, .6); transition: border-color .15s, background .15s, transform .15s; }
+.sv-vitem:active { transform: scale(.985); }
+.sv-vitem:focus-visible { outline: 2px solid var(--sv-gold); outline-offset: 2px; }
+.sv-vitem .ck { position: relative; width: 24px; height: 24px; margin-top: 2px; border-radius: 50%; border: 2px solid #C5CCD8; transition: background .15s, border-color .15s; }
+.sv-vitem[aria-pressed="true"] { border-color: var(--sv-red); background: #FFF7F6; }
+.sv-vitem[aria-pressed="true"] .ck { border-color: var(--sv-red); background: var(--sv-red); }
+.sv-vitem[aria-pressed="true"] .ck::after { content: ''; position: absolute; left: 6.5px; top: 2.5px; width: 6px; height: 11px;
+  border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.sv-vitem .tx { min-width: 0; }
+.sv-vitem b { display: block; font-family: var(--sv-serif); font-weight: 500; font-synthesis: none; font-size: 18px; line-height: 1.3; word-break: keep-all; }
+.sv-vitem em { display: block; margin: 4px 0 6px; font-style: normal; font-size: 13.5px; line-height: 1.5; color: var(--sv-ink2); word-break: keep-all; white-space: pre-line; }
+.sv-vitem small { font-size: 12px; color: var(--sv-ink3); }
+.sv-vitem.view { grid-template-columns: minmax(0, 1fr); cursor: default; } /* 투표 전 미리 보기: 고를 수 없음 */
+.sv-vitem.view:active { transform: none; }
+.sv-vnote { margin: 14px 0 0; text-align: center; font-size: 12.5px; line-height: 1.6; color: var(--sv-ink3); word-break: keep-all; }
+.sv-vsec { margin-top: 22px; }
+.sv-vsec > p { margin: 0 0 10px; text-align: center; font-size: 13px; color: var(--sv-ink3); }
+
+/* 투표 완료 막대: 화면 아래에 붙어 있음 */
+.sv-vbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(247, 243, 246, .97); box-shadow: 0 -12px 30px -18px rgba(47, 67, 94, .55); }
+.sv-vbar[hidden] { display: none; }
+.sv-vbar p { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--sv-ink2); }
+.sv-vbar p b { color: var(--sv-ink); }
+.sv-vbar p.ye-err { color: #C2412F; white-space: normal; text-align: center; }
+.sv-vbar .sv-pill { width: 100%; max-width: 420px; }
+.sv-pill.red { background: var(--sv-red); color: #fff; box-shadow: 0 14px 28px -14px rgba(200, 50, 60, .85); }
+body.has-vbar .sv-foot { padding-bottom: 150px; }
+
+/* ---------- 베스트 게임 발표 카드 ---------- */
+.sv-winwrap { position: relative; z-index: 6; max-width: 520px; margin: 0 auto 16px; }
+.sv-winwrap::before { content: ''; position: absolute; inset: -16% -8%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 214, 150, .55), rgba(255, 214, 150, 0)); }
+.sv-win { position: relative; padding: 26px 22px 24px; border-radius: 26px; text-align: center; color: var(--sv-ink);
+  background: radial-gradient(120% 90% at 50% 0%, #FFF4D6 0%, #FFFFFF 62%); box-shadow: 0 30px 60px -30px rgba(6, 12, 30, .65), 0 0 0 2px #F2C46D;
+  animation: sv-win-in .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.sv-win .cup { display: block; width: 68px; height: 68px; margin: 0 auto 6px; }
+.sv-win .k { margin: 0; font-family: var(--sv-serif); font-style: italic; font-size: 15px; color: #A8741B; }
+.sv-win h2 { margin: 6px 0 8px; font-family: var(--sv-serif); font-weight: 500; font-synthesis: none; font-size: clamp(27px, 7.4vw, 42px); line-height: 1.2;
+  color: var(--sv-ink); word-break: keep-all; }
+.sv-win .by { margin: 0; font-size: 15px; color: var(--sv-ink2); }
+.sv-win .by b { color: var(--sv-ink); }
+.sv-win .vt { display: inline-block; margin: 14px 0 0; padding: 7px 16px; border-radius: 999px; background: #FFF0D2; color: #7A5312; font-size: 14px; font-weight: 700; }
+.sv-win .tie { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--sv-ink3); word-break: keep-all; }
+.sv-win.none .cup { opacity: .4; }
+@keyframes sv-win-in { from { opacity: 0; transform: translateY(18px) scale(.86); } to { opacity: 1; transform: none; } }
+
+/* ---------- 선물 명단 (선물 번호 · 받는 사람) ---------- */
+.sv-sec.sv-sec--draw { padding-top: 26px; }
+.sv-board { max-width: 640px; margin: 0 auto; text-align: left; }
+.sv-board-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 12px; padding: 0 2px; }
+.sv-board-head b { font-family: var(--sv-serif); font-style: italic; font-weight: 400; font-size: 19px; color: var(--sv-ink); font-synthesis: none; }
+.sv-board-head span { font-size: 13px; color: var(--sv-ink3); }
+.sv-tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; perspective: 900px; }
+.sv-tag { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 12px 9px 9px; border-radius: 14px; background: #fff;
+  border: 1px solid rgba(34, 42, 58, .06); box-shadow: 0 12px 24px -20px rgba(47, 67, 94, .75); }
+.sv-tag .no { flex: none; display: grid; place-items: center; min-width: 2.3em; height: 2.3em; padding: 0 .3em; border-radius: 999px;
+  background: var(--c, var(--sv-red)); color: #fff; font-family: var(--sv-serif); font-weight: 500; font-size: 15px; font-synthesis: none;
+  font-variant-numeric: lining-nums tabular-nums; }
+.sv-tag b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 16px; color: var(--sv-ink); }
+.sv-tag.wait .no { background: #D8DEE8; }
+.sv-tag.wait b { color: #B3BAC7; font-weight: 500; }
+.sv-tag.me { background: #FFF5E2; border-color: #F2C46D; box-shadow: 0 0 0 2px #F2C46D, 0 12px 24px -16px rgba(200, 140, 40, .7); }
+.sv-tag.flip { animation: sv-flip .55s ease both; animation-delay: calc(var(--i, 0) * 85ms); }
+@keyframes sv-flip { 0% { opacity: .15; transform: rotateX(90deg); } 100% { opacity: 1; transform: none; } }
+
+/* 휴대폰: 내 선물 번호 */
+.sv-mygift { display: flex; align-items: center; gap: 14px; max-width: 520px; margin: 0 auto 16px; padding: 14px 20px 14px 12px; border-radius: 24px;
+  background: #fff; text-align: left; box-shadow: 0 26px 50px -28px rgba(47, 67, 94, .6), 0 0 0 2px #F2C46D; animation: sv-win-in .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.sv-mygift .sv-box { flex: none; width: 92px; margin: 0; }
+.sv-mygift .sv-box .lid { animation: sv-lid 1s ease-out .35s both; } /* 뚜껑이 열린 채로 */
+.sv-mygift .sv-box .spark { opacity: 1; animation: sv-spark 1.4s ease-in-out infinite alternate; }
+.sv-mygift small { display: block; font-size: 13px; color: var(--sv-ink3); }
+.sv-mygift b { display: block; font-family: var(--sv-serif); font-weight: 500; font-synthesis: none; font-size: 26px; line-height: 1.25; color: var(--sv-ink); }
+.sv-mygift b em { font-style: normal; font-size: 1.7em; color: var(--sv-red); font-variant-numeric: lining-nums; }
+.sv-mygift span { display: block; margin-top: 2px; font-size: 13px; color: var(--sv-ink2); word-break: keep-all; }
+.sv-dmsg { max-width: 520px; margin: 0 auto; text-align: center; }
+.sv-dmsg p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--sv-ink2); word-break: keep-all; }
+.sv-dmsg .ye-err { margin-top: 6px; }
+.sv-dmsg .sv-gact { margin-top: 12px; }
+.sv-gact { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.sv-gact p { margin: 0; color: var(--sv-ink3); font-size: 13px; }
+.sv-pill.sm { min-height: 40px; padding: 0 18px; font-size: 13.5px; }
+.sv-pill.armed { background: #8E1F27; color: #fff; }
+
+/* 색종이 */
+.sv-confetti { position: fixed; inset: 0; z-index: 300; overflow: hidden; pointer-events: none; }
+.sv-confetti i { position: absolute; top: -24px; border-radius: 2px; opacity: .95; animation: sv-confetti var(--t) cubic-bezier(.25, .55, .45, 1) var(--d) forwards; }
+@keyframes sv-confetti { to { transform: translate3d(var(--dx), 112vh, 0) rotate(var(--r)); } }
+
+/* ---------- 프로젝터: 베스트 게임 투표 (vote.html?screen=1) ---------- */
+.sv-hero--vote.sv-hero--screen .sv-art--ballot { bottom: 3%; height: 76%; }
+.sv-hero--screen .sv-sub { margin-top: .8vh; font-size: clamp(14px, 2.1vh, 24px); }
+.sv-hero--vote.sv-hero--screen .sv-ground { flex-direction: column; gap: 1.6vh; }
+.sv-hero--screen .sv-pill.big { min-height: clamp(48px, 6.6vh, 78px); padding: 0 clamp(26px, 3vw, 56px); font-size: clamp(16px, 2.5vh, 30px); }
+.sv-hero--screen .sv-gact p { font-size: clamp(13px, 1.9vh, 21px); }
+.sv-cands { display: flex; flex-wrap: wrap; justify-content: center; gap: .9vh .6vw; max-width: min(1400px, 84vw); margin: 0 auto; }
+.sv-cands span { padding: .8vh 1.3vw; border-radius: 999px; background: #fff; color: var(--sv-ink); font-size: clamp(13px, 1.9vh, 22px); font-weight: 500;
+  white-space: nowrap; box-shadow: 0 10px 22px -16px rgba(47, 67, 94, .7); }
+.sv-cands span small { margin-left: .5em; font-size: .82em; font-weight: 400; color: var(--sv-ink3); }
+.sv-qrcard .sv-bump { display: inline-block; animation: sv-bumpk .6s ease; }
+@keyframes sv-bumpk { 30% { transform: scale(1.35); color: var(--sv-red); } }
+.sv-shake > svg { transform-origin: 50% 92%; animation: sv-shake .42s ease-in-out 4; }
+@keyframes sv-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg) translateX(-2%); } 75% { transform: rotate(4deg) translateX(2%); } }
+.sv-hero--screen .sv-winwrap { position: absolute; z-index: 7; left: 50%; top: 50%; width: min(74vw, 1180px); max-width: none; margin: 0; transform: translate(-50%, -48%); }
+.sv-hero--screen .sv-win { padding: 4.4vh 4vw 4.6vh; border-radius: 3.4vh; }
+.sv-hero--screen .sv-win .cup { width: 12vh; height: 12vh; margin-bottom: 1vh; }
+.sv-hero--screen .sv-win .k { font-size: clamp(16px, 2.8vh, 32px); }
+.sv-hero--screen .sv-win h2 { margin: 1vh 0 1.4vh; font-size: clamp(40px, 9.6vh, 116px); }
+.sv-hero--screen .sv-win .by { font-size: clamp(18px, 3.4vh, 38px); }
+.sv-hero--screen .sv-win .vt { margin-top: 2.2vh; padding: 1vh 2vw; font-size: clamp(15px, 2.6vh, 30px); }
+.sv-hero--screen .sv-win .tie { margin-top: 1.4vh; font-size: clamp(13px, 1.9vh, 22px); }
+
+/* ---------- 프로젝터: 선물 뽑기 (draw.html?screen=1) — 왼쪽 산타 · 오른쪽 선물 명단 ---------- */
+.sv-hero--draw.sv-hero--screen .sv-head { width: 41vw; }
+.sv-hero--draw.sv-hero--screen .sv-art { left: 20.5vw; height: 94%; }
+.sv-hero--draw.sv-hero--screen .sv-side.l { left: -60px; }
+.sv-hero--draw.sv-hero--screen .sv-ground { justify-content: flex-start; padding: 0; }
+.sv-hero--draw.sv-hero--screen .sv-dmsg { width: 41vw; max-width: none; margin: 0; padding: 0 2vw; }
+.sv-hero--draw.sv-hero--screen .sv-dmsg p { font-size: clamp(14px, 2.3vh, 26px); color: var(--sv-ink); }
+.sv-hero--screen .sv-bubble { font-size: clamp(15px, 2.5vh, 30px); padding: 1vh 1.4vw; }
+.sv-hero--draw.sv-hero--screen .sv-board { position: absolute; z-index: 7; right: 2.4vw; top: 10vh; bottom: 3.6vh; width: 55vw; max-width: none; margin: 0;
+  display: flex; flex-direction: column; padding: 2.4vh 1.6vw 2.2vh; border-radius: 28px; background: rgba(255, 255, 255, .97);
+  box-shadow: 0 30px 60px -28px rgba(6, 12, 30, .75); }
+.sv-hero--draw.sv-hero--screen .sv-board-head { margin-bottom: 1.6vh; }
+.sv-hero--draw.sv-hero--screen .sv-board-head b { font-size: clamp(18px, 3.2vh, 36px); }
+.sv-hero--draw.sv-hero--screen .sv-board-head span { font-size: clamp(13px, 2vh, 22px); }
+.sv-hero--draw.sv-hero--screen .sv-tags { flex: 1; min-height: 0; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 7), minmax(0, 1fr)); gap: 1vh .8vw; }
+.sv-hero--draw.sv-hero--screen .sv-tag { gap: .7vw; padding: 0 1vw 0 .55vw; border-radius: 1.6vh; }
+.sv-hero--draw.sv-hero--screen .sv-tag .no { font-size: var(--fs, 2.6vh); }
+.sv-hero--draw.sv-hero--screen .sv-tag b { font-size: var(--fs, 2.6vh); }
+.sv-board .sv-empty { flex: 1; display: grid; place-items: center; align-content: center; gap: 10px; min-height: 140px; text-align: center; color: var(--sv-ink3); font-size: 14px; }
+.sv-board .sv-empty .sv-box { width: 110px; }
+.sv-hero--screen .sv-board .sv-empty { font-size: clamp(14px, 2.2vh, 24px); }
+.sv-hero--screen .sv-board .sv-empty .sv-box { width: 18vh; }
+
+/* 세로로 긴 화면에서 큰 화면 미리 보기: 한 줄로 쌓기 */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  .sv-hero--screen .sv-winwrap { position: relative; left: auto; top: auto; width: auto; max-width: 560px; margin: 0 auto 20px; padding: 0 16px; transform: none; }
+  .sv-hero--draw.sv-hero--screen .sv-head, .sv-hero--draw.sv-hero--screen .sv-dmsg { width: auto; }
+  .sv-hero--draw.sv-hero--screen .sv-art { left: 50%; }
+  .sv-hero--draw.sv-hero--screen .sv-board { position: static; width: auto; margin: 0 16px 34px; }
+  .sv-hero--draw.sv-hero--screen .sv-tags { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .sv-hero--draw.sv-hero--screen .sv-tag { padding: 9px 12px 9px 9px; }
+  .sv-hero--draw.sv-hero--screen .sv-tag .no, .sv-hero--draw.sv-hero--screen .sv-tag b { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-confetti { display: none !important; }
+  .sv-ballot .paper, .sv-santa .arm, .sv-santa .pom, .sv-art--santa.ho .sv-santa, .sv-tag.flip, .sv-win, .sv-mygift, .sv-bubble,
+  .sv-wait i, .sv-art--santa.can .ring, .sv-drawbox .hat, .sv-shake > svg, .sv-qrcard .sv-bump { animation: none !important; }
+}

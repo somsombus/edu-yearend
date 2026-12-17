@@ -515,7 +515,7 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
     show('<div class="ye-count end">종료!</div><p class="ye-big">' + score.toLocaleString() + '점</p><div class="ye-spin"></div><p>점수 전송 중…</p>');
     // 30명이 같은 순간에 끝나므로, 0.3~4초 사이 무작위로 나눠서 전송 (서버 접수 여유: 종료 후 45초)
     setTimeout(function () {
-      apiRetry('submit', { gameId: G.gid, roundId: G.roundId, score: score })
+      apiRetry('submit', { gameId: G.gid, roundId: G.roundId, score: score, nx: 1 }) // nx: 투표 안내도 받음
         .then(function (r) { showRanking(r, false); },
           function (e) {
             show('<p class="ye-big">' + score.toLocaleString() + '점</p><p class="ye-err">점수 전송 실패: ' + esc(e.message) + '</p>' +
@@ -539,13 +539,15 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
         (r.practice ? '<p class="ye-tag">곧 본 게임이 시작돼요. 이 화면에서 기다리면 자동으로 입장합니다.</p>' : '') +
         nextBox(r));
     }
-    /* 다음 게임 안내: 다른 게임 입장이 열리면 버튼 + 5초 뒤 자동 이동 (QR 다시 찍을 필요 없음) */
+    /* 다음 게임 안내: 다른 게임 입장이 열리면 버튼 + 5초 뒤 자동 이동 (QR 다시 찍을 필요 없음)
+     * 게임이 모두 끝나고 베스트 게임 투표가 열리면 투표 화면으로 (r.next.vote) */
     function nextBox(r) {
       if (r.next && !r.practice) {
-        if (!G.nextT) G.nextT = setTimeout(function () { location.href = gameUrl(r.next.id); }, 5000);
-        return '<div class="ye-next"><p>🎮 다음 게임 <b>' + esc(r.next.title) + '</b> 입장이 시작됐어요!</p>' +
-          '<a class="ye-btn primary" href="' + gameUrl(r.next.id) + '">다음 게임으로 →</a>' +
-          '<p class="ye-muted">5초 뒤 자동으로 입장해요</p></div>';
+        var vote = !!r.next.vote, href = r.next.url ? BASE + r.next.url : gameUrl(r.next.id);
+        if (!G.nextT) G.nextT = setTimeout(function () { location.href = href; }, 5000);
+        return '<div class="ye-next"><p>' + (vote ? '🗳 <b>베스트 게임 투표</b>가 시작됐어요!' : '🎮 다음 게임 <b>' + esc(r.next.title) + '</b> 입장이 시작됐어요!') + '</p>' +
+          '<a class="ye-btn primary" href="' + href + '">' + (vote ? '투표하러 가기 →' : '다음 게임으로 →') + '</a>' +
+          '<p class="ye-muted">' + (vote ? '5초 뒤 투표 화면으로 넘어가요' : '5초 뒤 자동으로 입장해요') + '</p></div>';
       }
       return '<p class="ye-muted">다음 게임이 열리면 이 화면에서 자동으로 넘어가요.</p>' +
         '<a class="ye-btn sm" href="' + BASE + 'games.html">게임 목록</a>';
@@ -553,7 +555,7 @@ var YE_SITE_TITLE = '교육혁신원 연말 미니게임';
     /* 집계 중에는 3초, 다 모이면 6초마다 확인 (다음 게임 열림도 이때 알아챔) */
     function gap(r) { return r.submittedCount < r.joinedCount && Date.now() < deadline ? 3000 : 6000; }
     function loop() {
-      api('ranking', { gameId: G.gid }).then(function (r) {
+      api('ranking', { gameId: G.gid, nx: 1 }).then(function (r) {
         if (r.roundId !== startedRound && startedRound && !viewer) { G.finishedRound = ''; return poll(); } // 새 라운드 시작됨
         if (viewer && r.phase !== 'ended') return poll();
         draw(r);

@@ -124,6 +124,121 @@
     '<circle class="rb" cx="70" cy="44" r="5"/><circle cx="70" cy="44" r="5" fill="#0B1530" opacity=".12"/></g>' +
     '<g class="spark" fill="#F6CF6E"><path d="M22 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M118 22l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/>' +
     '<path d="M112 54l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/></g></svg>';
+  var SPARKS = '<g class="spark" fill="#F6CF6E"><path d="M18 28l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M122 20l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/>' +
+    '<path d="M124 64l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/></g>';
+
+  /* 투표함 앞면 가운데 금색 트로피 (가운데 x=63)
+   * 같은 모양을 진한 금색으로 한 겹 크게 깔아 테두리를 만든 뒤, 그 위에 금색 · 오른쪽 그늘 · 왼쪽 반짝임 */
+  var TROPHY_SHAPE = '<rect x="51.5" y="72" width="23" height="3" rx="1.5"/>' +
+    '<path d="M52.5 74H73.5V77.5C73.5 83.6 68.8 88 63 88S52.5 83.6 52.5 77.5Z"/>' +
+    '<rect x="61" y="87" width="4" height="5.5" rx=".8"/><rect x="59" y="91.6" width="8" height="2.4" rx="1.2"/>' +
+    '<rect x="57" y="93.6" width="12" height="3.6" rx="1"/><rect x="54" y="96.8" width="18" height="4.8" rx="1.3"/>';
+  var TROPHY_HANDLES = 'M53 76H49.6C47.9 76 47.2 77.5 47.5 79.1C48.2 82.4 51 84 55.5 84M73 76H76.4C78.1 76 78.8 77.5 78.5 79.1C77.8 82.4 75 84 70.5 84';
+  var TROPHY = '<g class="trophy">' +
+    '<g fill="#BF8A35" stroke="#BF8A35" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">' + TROPHY_SHAPE +
+    '<path d="' + TROPHY_HANDLES + '" fill="none" stroke-width="4.6"/></g>' +
+    '<path d="' + TROPHY_HANDLES + '" fill="none" stroke="#F2C46D" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<g fill="#F2C46D">' + TROPHY_SHAPE + '</g>' +
+    '<g fill="#DCA64C"><path d="M68.4 75H73.5V77.5C73.5 83.6 68.8 88 63 88C66.5 85.3 68.4 81.8 68.4 77.5Z"/>' +
+    '<rect x="61" y="88" width="4" height="3.6"/><path d="M65.5 93.6H68A1 1 0 0 1 69 94.6V96.8H65.5Z"/>' +
+    '<path d="M65.5 96.8H70.7A1.3 1.3 0 0 1 72 98.1V100.3A1.3 1.3 0 0 1 70.7 101.6H65.5Z"/></g>' +
+    '<rect x="52.5" y="72.6" width="21" height="1" rx=".5" fill="#FBE3A8"/>' +
+    '<path d="M55.6 77.2C55.6 80.8 56.8 83.4 58.8 85.2" fill="none" stroke="#FFF6DC" stroke-width="1.7" stroke-linecap="round"/></g>';
+
+  /* 베스트 게임 투표함 (viewBox 140×120, 선물상자와 같은 크기): 아이보리 상자 · 빨간 띠 · 호랑가시 · 금색 트로피
+   * 투표용지는 투입구 위에서만 보이게 잘라 둠 → 아래로 움직이면 상자 안으로 들어가는 것처럼 보임 */
+  var svgUid = 0;
+  function ballotSVG() {
+    var clip = 'svVote' + (++svgUid);
+    return '<svg class="sv-box sv-ballot" viewBox="0 0 140 120" aria-hidden="true">' +
+      '<defs><clipPath id="' + clip + '"><rect x="30" y="-40" width="80" height="92.2"/></clipPath></defs>' +
+      '<ellipse cx="68" cy="110" rx="50" ry="6" fill="#2F435E" opacity=".16"/>' +
+      '<path d="M100 58L112 46V96L100 108Z" fill="#DCCFB9"/>' +
+      '<rect x="26" y="58" width="74" height="50" rx="2" fill="#F7EFE2"/>' +
+      '<path d="M26 58L38 46H112L100 58Z" fill="#FCF8F1"/>' +
+      '<rect x="26" y="58" width="74" height="7" fill="#C8323C"/><path d="M100 58L112 46V53L100 65Z" fill="#A3262F"/>' +
+      '<path d="M55 53.5L58.5 50H86.5L83 53.5Z" fill="#3A2C33"/>' +
+      '<g clip-path="url(#' + clip + ')"><g class="paper">' +
+      '<path d="M60.5 52.5L58.5 20.5L82.5 19L85.5 51.5Z" fill="#fff" stroke="#E2DAE4" stroke-width="1"/>' +
+      '<path d="M65 32.5l4.4 4.6 8.4-9.6" fill="none" stroke="#C8323C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M65.5 42.5h14M66.5 46.5h9" stroke="#D9D1DD" stroke-width="2" stroke-linecap="round"/></g></g>' +
+      '<path d="M55 53.5H83" stroke="#5B4650" stroke-width="1.6" stroke-linecap="round"/>' +
+      TROPHY +
+      '<path d="M29 67c4-6 12-6 16-2-3 1-4 4-3 7-5-1-9-2-13-5z" fill="#2F6B57"/><path d="M33 65c-2-7 2-13 8-14-1 3 0 6 2 8-4 2-7 4-10 6z" fill="#3E8068"/>' +
+      '<circle cx="37.5" cy="66" r="3" fill="#E0434B"/><circle cx="42.5" cy="67" r="2.6" fill="#E0434B"/><circle cx="39.5" cy="70.5" r="2.6" fill="#B8323A"/>' +
+      SPARKS + '</svg>';
+  }
+
+  /* 선물 뽑기 상자 (viewBox 140×120): 초록 상자 · 금색 띠 · 눈송이 · 위쪽 구멍에 번호표 · 모서리에 산타 모자 */
+  var DRAWBOX_SVG = '<svg class="sv-box sv-drawbox" viewBox="0 0 140 120" aria-hidden="true">' +
+    '<ellipse cx="68" cy="110" rx="50" ry="6" fill="#2F435E" opacity=".16"/>' +
+    '<path d="M100 58L112 46V96L100 108Z" fill="#224D3F"/>' +
+    '<rect x="26" y="58" width="74" height="50" rx="2" fill="#2F6B57"/>' +
+    '<path d="M26 58L38 46H112L100 58Z" fill="#3E7F69"/>' +
+    '<rect x="26" y="58" width="74" height="6" fill="#F2C46D"/><path d="M100 58L112 46V52L100 64Z" fill="#D2A14B"/>' +
+    '<ellipse cx="66" cy="52" rx="15" ry="3.6" fill="#15231E"/>' +
+    '<g class="tix" font-family="Georgia,serif" font-size="9" font-weight="700" text-anchor="middle" fill="#C8323C">' +
+    '<g transform="rotate(-16 59 51)"><rect x="52" y="29" width="14" height="22" rx="2" fill="#FBF4E6"/><text x="59" y="43">7</text></g>' +
+    '<g transform="rotate(5 67 51)"><rect x="59.5" y="23" width="15" height="28" rx="2" fill="#fff"/><text x="67" y="39">12</text></g>' +
+    '<g transform="rotate(19 75 51)"><rect x="69" y="31" width="13" height="20" rx="2" fill="#F7EBD3"/><text x="75.5" y="44">3</text></g></g>' +
+    '<path d="M51 52a15 3.6 0 0 0 30 0z" fill="#15231E"/>' +
+    '<g stroke="#F7F3F6" stroke-width="2" stroke-linecap="round" fill="none" opacity=".92"><path d="M63 75v24M52.6 81l20.8 12M52.6 93l20.8-12"/>' +
+    '<path d="M59 77.5l4 3 4-3M59 96.5l4-3 4 3"/></g>' +
+    '<g class="hat"><path d="M90 44C89 28 99 16 112 13.5C121 12 128 17 130 25C124 22 118 24 115 30C113 34 113 39 114 44Z" fill="#C8323C"/>' +
+    '<path d="M112 13.5C121 12 128 17 130 25C126 23 121 23 118 26C117 20 115 16 112 13.5Z" fill="#A3262F"/>' +
+    '<rect x="86" y="40" width="32" height="9" rx="4.5" fill="#FBF8FA" transform="rotate(-8 102 44.5)"/>' +
+    '<circle cx="130" cy="27" r="5.5" fill="#FBF8FA"/></g>' +
+    SPARKS + '</svg>';
+
+  /* 산타 (선물 뽑기 화면 가운데, viewBox 320×360): 손 흔드는 산타 + 선물 자루
+   * 관리자가 누르면 선물 번호를 뽑음 (움직임: 팔 흔들기 · 방울 까딱 · 누르면 '호호호' 점프) */
+  var SANTA_SVG = '<svg class="sv-santa" viewBox="0 0 320 360" aria-hidden="true">' +
+    '<ellipse cx="170" cy="346" rx="140" ry="12" fill="#2F435E" opacity=".18"/>' +
+    // 선물 자루 (오른쪽) + 삐져나온 선물
+    '<g transform="rotate(-10 251 216)"><rect x="236" y="198" width="30" height="34" rx="2" fill="#C8323C"/><rect x="248" y="198" width="6" height="34" fill="#F2C46D"/></g>' +
+    '<g transform="rotate(14 278 222)"><rect x="264" y="208" width="28" height="28" rx="2" fill="#33507F"/><rect x="275" y="208" width="6" height="28" fill="#F3E9D2"/></g>' +
+    '<path d="M214 236Q238 224 260 233Q283 242 306 228C318 258 321 302 304 324C290 343 238 343 221 323C205 302 205 264 214 236Z" fill="#9B6B47"/>' +
+    '<path d="M262 234Q284 242 306 228C318 258 321 302 304 324C296 335 281 340 265 340C288 316 293 272 262 234Z" fill="#7B5236" opacity=".6"/>' +
+    '<path d="M217 249Q262 263 309 244" fill="none" stroke="#E9C987" stroke-width="5" stroke-linecap="round"/>' +
+    // 장화 · 바지
+    '<rect x="98" y="318" width="40" height="24" rx="11" fill="#2A2228"/><rect x="146" y="318" width="40" height="24" rx="11" fill="#2A2228"/>' +
+    '<rect x="110" y="292" width="64" height="32" fill="#A8262F"/>' +
+    // 외투 · 털 장식 · 허리띠
+    '<path d="M142 184C190 184 210 228 210 270C210 298 194 310 142 310C90 310 74 298 74 270C74 228 94 184 142 184Z" fill="#C8323C"/>' +
+    '<path d="M168 190C196 202 210 236 210 270C210 296 196 308 160 310C184 290 190 236 168 190Z" fill="#A8262F" opacity=".5"/>' +
+    '<rect x="133" y="222" width="18" height="76" fill="#FBF8FA"/>' +
+    '<rect x="72" y="293" width="140" height="20" rx="10" fill="#FBF8FA"/>' +
+    '<rect x="76" y="257" width="132" height="16" rx="4" fill="#2A2228"/>' +
+    '<rect x="128" y="253" width="28" height="24" rx="4" fill="none" stroke="#F2C46D" stroke-width="5"/>' +
+    // 오른팔: 자루를 잡음
+    '<path d="M184 216Q208 228 220 248" fill="none" stroke="#C8323C" stroke-width="24" stroke-linecap="round"/>' +
+    '<circle cx="222" cy="252" r="13" fill="#FBF8FA"/><circle cx="228" cy="262" r="12" fill="#2F6B57"/>' +
+    // 왼팔: 손 흔들기
+    '<g class="arm"><path d="M100 214Q76 200 66 172" fill="none" stroke="#C8323C" stroke-width="24" stroke-linecap="round"/>' +
+    '<circle cx="64" cy="166" r="13" fill="#FBF8FA"/><circle cx="60" cy="150" r="12" fill="#2F6B57"/><circle cx="72" cy="146" r="5.5" fill="#2F6B57"/></g>' +
+    // 얼굴 · 수염
+    '<circle cx="142" cy="150" r="36" fill="#F6D2B8"/>' +
+    '<circle cx="117" cy="153" r="8" fill="#F59B9B" opacity=".55"/><circle cx="167" cy="153" r="8" fill="#F59B9B" opacity=".55"/>' +
+    '<path d="M122 141q7-7 14 0M148 141q7-7 14 0" fill="none" stroke="#3B2A22" stroke-width="3.2" stroke-linecap="round"/>' +
+    '<g fill="#E9E3EC"><circle cx="112" cy="172" r="17"/><circle cx="124" cy="193" r="19"/><circle cx="142" cy="205" r="21"/><circle cx="160" cy="193" r="19"/><circle cx="172" cy="172" r="17"/></g>' +
+    '<g fill="#FBF8FA"><circle cx="111" cy="168" r="16"/><circle cx="123" cy="189" r="18"/><circle cx="142" cy="200" r="20"/><circle cx="161" cy="189" r="18"/>' +
+    '<circle cx="173" cy="168" r="16"/><circle cx="142" cy="178" r="24"/></g>' +
+    '<path d="M142 166C134 156 118 156 109 166C119 175 134 175 142 168Z" fill="#fff" stroke="#E6DFE9" stroke-width="1.2"/>' +
+    '<path d="M142 166C150 156 166 156 175 166C165 175 150 175 142 168Z" fill="#fff" stroke="#E6DFE9" stroke-width="1.2"/>' +
+    '<circle cx="142" cy="157" r="8" fill="#EE9C8C"/><circle cx="139.5" cy="154.5" r="2.4" fill="#fff" opacity=".7"/>' +
+    // 모자 (방울은 까딱)
+    '<path d="M106 116C106 82 129 58 160 54C186 50 210 62 218 86C204 78 190 80 180 92C174 100 174 108 176 116Z" fill="#C8323C"/>' +
+    '<path d="M160 54C186 50 210 62 218 86C208 78 197 77 187 82C181 70 172 60 160 54Z" fill="#A8262F" opacity=".55"/>' +
+    '<rect x="100" y="108" width="84" height="24" rx="12" fill="#FBF8FA"/>' +
+    '<circle class="pom" cx="219" cy="90" r="13" fill="#FBF8FA"/>' +
+    '</svg>';
+
+  // 베스트 게임 우승 트로피
+  var CUP_SVG = '<svg class="cup" viewBox="0 0 64 64" aria-hidden="true">' +
+    '<path d="M18 10h28v12c0 9-6 16-14 16s-14-7-14-16z" fill="#F2C46D"/><path d="M38 10h8v12c0 9-6 16-14 16 4-3 6-9 6-16z" fill="#D9A84F"/>' +
+    '<path d="M18 14h-6c0 8 3 12 9 13M46 14h6c0 8-3 12-9 13" fill="none" stroke="#F2C46D" stroke-width="3.5" stroke-linecap="round"/>' +
+    '<path d="M28 38h8v8h-8z" fill="#D9A84F"/><rect x="20" y="46" width="24" height="7" rx="2" fill="#F2C46D"/><rect x="16" y="52" width="32" height="5" rx="2" fill="#C8323C"/>' +
+    '<path d="M32 14.5l2.3 4.7 5.2.7-3.8 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1-3.8-3.6 5.2-.7z" fill="#fff" opacity=".9"/></svg>';
 
   // 양옆 배경 전나무 (그라데이션 없이 단색 → id 충돌 없음)
   function sideSVG(cls, fill) {
@@ -240,11 +355,13 @@
   var SLOTS = makeSlots(13, 28);      // 한마디 트리 (한마디 하나 = 불빛 하나, 최근 70개)
 
   /* ---------------- 화면 조각 ---------------- */
-  /* 상단 바: (큰 화면) 처음 화면으로 · (메뉴 화면) 홈 버튼 · 로고 · (넓은 화면) 메뉴 · 효과음 · 로그아웃 */
-  function topHTML(page) {
-    var login = page === 'login', screen = page === 'screen', sub = page === 'games' || page === 'tree';
+  /* 상단 바: (큰 화면) 처음 화면으로 · (메뉴 화면) 홈 버튼 · 로고 · (넓은 화면) 메뉴 · 효과음 · 로그아웃
+   * back: 큰 화면의 돌아가기 링크 { href, label } (없으면 처음 화면) */
+  function topHTML(page, back) {
+    var login = page === 'login', screen = page === 'screen';
+    var sub = page === 'games' || page === 'tree' || page === 'vote' || page === 'draw';
     return '<header class="sv-top">' +
-      (screen ? '<a class="sv-back" href="' + B + 'index.html">← 처음 화면</a>' : '') +
+      (screen ? '<a class="sv-back" href="' + (back ? back.href : B + 'index.html') + '">' + (back ? back.label : '← 처음 화면') + '</a>' : '') +
       (sub ? '<a class="sv-round sv-home" href="' + B + 'index.html" aria-label="처음 화면" title="처음 화면">' + ICON.home + '</a>' : '') +
       '<a class="sv-brand" href="' + B + 'index.html"><small>단국대학교</small><b>교육혁신원</b></a>' +
       (login || screen ? '' : '<nav class="sv-links">' +
@@ -301,6 +418,25 @@
       '<div class="sv-ground">' + DUNES_SVG + ground + '</div>' +
       // 큰 화면: 오른쪽에 QR 카드 (휴대폰으로 찍으면 한마디 걸기 화면)
       (screen ? '<aside class="sv-qrcard"><div class="ye-qr" id="qr"></div><b>QR 찍고 한마디 걸기</b><p id="yt-big-count"></p></aside>' : '') +
+      snowHTML() +
+      '</section>';
+  }
+
+  /* 베스트 게임 투표 · 선물 뽑기 화면: 같은 하늘·마을·눈밭에 가운데 그림만 바뀜
+   * opt: page('vote'|'draw') · screen(프로젝터 큰 화면) · kicker · title · sub · art(가운데 그림) · ground(눈밭 내용) · aside(위에 얹는 카드) */
+  function sceneHTML(opt) {
+    var screen = !!opt.screen;
+    return '<section class="sv-hero sv-scene sv-hero--' + opt.page + (screen ? ' sv-hero--screen' : '') + '">' +
+      '<div class="sv-stars" aria-hidden="true"></div>' +
+      topHTML(screen ? 'screen' : opt.page, screen ? { href: B + 'games.html', label: '← 미니게임' } : null) +
+      '<div class="sv-head">' +
+      (opt.kicker ? '<p class="sv-kicker">' + opt.kicker + '</p>' : '') +
+      '<h1 class="sv-title"><span class="the">2026</span>' + opt.title + '</h1>' +
+      '<p class="sv-sub" id="sc-sub">' + (opt.sub || '') + '</p>' +
+      '</div>' +
+      '<div class="sv-stage"><div class="sv-aura" aria-hidden="true"></div>' + LAND_SVG + SIDE_SVG + (opt.art || '') + '</div>' +
+      '<div class="sv-ground">' + DUNES_SVG + (opt.ground || '') + '</div>' +
+      (opt.aside || '') +
       snowHTML() +
       '</section>';
   }
@@ -576,11 +712,45 @@
     setTimeout(function () { t.remove(); }, 2200);
   }
 
+  /* 색종이: 우승 발표 · 선물 번호 발표 때 한 번 쏟아짐 (6초 뒤 지움 · '동작 줄이기' 기기는 생략) */
+  function confetti(n) {
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    var cols = ['#C8323C', '#F2C46D', '#2F6B57', '#FFFFFF', '#7FD6E8', '#FF9EB5'], h = '';
+    for (var i = 0; i < (n || 70); i++) {
+      var w = 6 + Math.random() * 6, long = Math.random() < .5;
+      h += '<i style="left:' + r1(Math.random() * 100) + '%;width:' + r1(w) + 'px;height:' + r1(long ? w * 1.5 : w * .5) + 'px;background:' + cols[i % cols.length] +
+        ';--t:' + (2.6 + Math.random() * 2.4).toFixed(2) + 's;--d:' + (Math.random() * 1.4).toFixed(2) + 's;--r:' + Math.round(360 + Math.random() * 540) +
+        'deg;--dx:' + Math.round((Math.random() - .5) * 180) + 'px"></i>';
+    }
+    var box = document.createElement('div');
+    box.className = 'sv-confetti'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = h;
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 6500);
+  }
+
+  /* 짧은 곡 (ye.js 효과음 엔진으로 합성 · 음소거면 조용)
+   * jingle: '징글벨' 첫 소절 (산타를 누를 때) · fanfare: 종소리 팡파르 (발표) */
+  function tune(name) {
+    var s = YE.sfx;
+    if (!s || !s.beep) return;
+    var T = 'triangle';
+    if (name === 'jingle') {
+      s.beep([{ note: 'E5', dur: .18, type: T }, { note: 'E5', at: .2, dur: .18, type: T }, { note: 'E5', at: .4, dur: .36, type: T },
+        { note: 'E5', at: .8, dur: .18, type: T }, { note: 'E5', at: 1, dur: .18, type: T }, { note: 'E5', at: 1.2, dur: .36, type: T },
+        { note: 'E5', at: 1.6, dur: .18, type: T }, { note: 'G5', at: 1.8, dur: .18, type: T }]);
+      s.beep([{ note: 'C5', at: 2, dur: .27, type: T }, { note: 'D5', at: 2.3, dur: .1, type: T }, { note: 'E5', at: 2.4, dur: .7, bell: true }]);
+    } else if (name === 'fanfare') {
+      s.beep([{ note: 'C5', bell: true }, { note: 'E5', at: .13, bell: true }, { note: 'G5', at: .26, bell: true }, { note: 'C6', at: .44, bell: true, vol: .8 }]);
+    }
+  }
+
   window.YETree = {
-    heroHTML: heroHTML, writeHTML: writeHTML, footHTML: footHTML, topHTML: topHTML,
+    heroHTML: heroHTML, writeHTML: writeHTML, footHTML: footHTML, topHTML: topHTML, sceneHTML: sceneHTML,
     navHTML: function (active) { return topHTML(active === 'tree' ? 'tree' : 'main'); }, // 예전 이름
     bindNav: bindNav, bindSound: bindSound, intro: intro, mount: mount, decorate: decorate,
+    toast: toast, confetti: confetti, tune: tune,
     TREE_SVG: TREE_SVG, PINE_SVG: PINE_SVG, FULL_PINE_SVG: FULL_PINE_SVG, LOGO_SVG: LOGO_SVG, ICON: ICON,
-    GIFT_SVG: GIFT_SVG, WRAPS: WRAPS, MINI_TREE_SVG: MINI_TREE_SVG
+    GIFT_SVG: GIFT_SVG, WRAPS: WRAPS, MINI_TREE_SVG: MINI_TREE_SVG,
+    ballotSVG: ballotSVG, DRAWBOX_SVG: DRAWBOX_SVG, SANTA_SVG: SANTA_SVG, CUP_SVG: CUP_SVG
   };
 })();

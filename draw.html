@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0F1A33">
+<title>선물 뽑기 · 교육혁신원 2026 Year “End Game”</title>
+<script src="common/ye.js?v=6"></script>
+<script src="common/tree.js?v=6"></script>
+<!-- '눈 내리는 마을' 테마: 선물 뽑기 (휴대폰 · 프로젝터 큰 화면 ?screen=1 공용) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
+  href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="common/village.css?v=6">
+</head>
+<body class="sv">
+<main id="app"></main>
+<script>
+/* 선물 뽑기
+ *  - 참석자(member 시트 참석여부 Y) 모두가 선물을 하나씩 가져옴 → 선물 1번부터 받을 사람을 산타가 무작위로 정함
+ *  - 관리자가 산타를 누르면 뽑힘 (한 번 뽑으면 그대로 · 필요하면 [다시 뽑기] 두 번 눌러 다시)
+ *  - 큰 화면(?screen=1): 왼쪽 산타 · 오른쪽 선물 명단 / 휴대폰: 내 선물 번호 + 명단
+ *  - 결과는 구글 시트 gifts 탭에도 기록 */
+(function () {
+  if (!YE.auth.token) return YE.goLogin();
+  var app = document.getElementById('app'), esc = YE.esc, T = YETree;
+  var SCREEN = YE.param('screen') === '1';
+  var NO_COLORS = ['#C8323C', '#2F6B57', '#33507F', '#D49A3A', '#76507E', '#2D7480'];
+  var info = null, boardKey = null, busy = false, armT = null, bubbleT = null, lastHTML = {};
+
+  document.body.className = SCREEN ? 'sv sv-screen' : 'sv';
+  if (SCREEN) document.title = '선물 뽑기 — 큰 화면'; else T.intro();
+
+  var opt = {
+    page: 'draw', screen: SCREEN, kicker: 'Santa’s Gift Draw', title: '선물 뽑기',
+    sub: '모두가 준비해 온 선물, 산타가 번호를 정해 줘요',
+    art: '<button class="sv-art sv-art--santa" id="santa" type="button" aria-label="산타">' +
+      '<span class="ring" aria-hidden="true"></span>' + T.SANTA_SVG + '<span class="sv-bubble" id="bubble" hidden></span></button>'
+  };
+  if (SCREEN) {
+    opt.ground = '<div class="sv-dmsg" id="d-msg"></div>';
+    opt.aside = '<div class="sv-board" id="d-board"></div>';
+    app.innerHTML = T.sceneHTML(opt);
+  } else {
+    opt.ground = '<div id="d-adm"></div><div id="d-my"></div><div class="sv-dmsg" id="d-msg"></div>';
+    app.innerHTML = T.sceneHTML(opt) +
+      '<section class="sv-sec sv-sec--draw"><div class="sv-wrap"><div class="sv-board" id="d-board"></div>' +
+      '<p class="sv-nextpart"><a class="sv-more" href="games.html">← 미니게임 목록</a></p></div></section>' + T.footHTML();
+  }
+  T.bindNav();
+  var santa = document.getElementById('santa');
+  if (SCREEN) { // "한 번 클릭하면 종소리가 켜져요" 안내
+    var hint = document.getElementById('yt-snd-hint');
+    var drawHint = function () { hint.hidden = !(YE.sfx.locked() && !YE.sfx.muted); };
+    drawHint();
+    document.addEventListener('pointerdown', function () { setTimeout(drawHint, 300); });
+  }
+
+  function put(id, html) {
+    if (lastHTML[id] === html) return;
+    lastHTML[id] = html;
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  }
+  /* 말풍선: ms를 주면 그 시간 뒤 기본 말(관리자 · 뽑기 전: '나를 눌러 주세요!')로 돌아감 */
+  function defaultBubble() { return info && info.admin && !info.done ? '나를 눌러 주세요!' : ''; }
+  function bubble(text, ms) {
+    var b = document.getElementById('bubble');
+    clearTimeout(bubbleT); bubbleT = null;
+    if (!text) { b.hidden = true; return; }
+    if (b.textContent !== text || b.hidden) { b.textContent = text; b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
+    if (ms) bubbleT = setTimeout(function () { bubbleT = null; bubble(defaultBubble()); }, ms);
+  }
+  function hop() {
+    santa.classList.remove('ho'); void santa.offsetWidth; santa.classList.add('ho');
+    setTimeout(function () { santa.classList.remove('ho'); }, 1150);
+  }
+
+  /* 이름의 대략적인 폭 (글자 크기 단위): 한글·한자 1, 그 밖(영문·숫자·공백) 0.62 */
+  function nameUnits(s) {
+    var u = 0;
+    Array.from(String(s == null ? '' : s)).forEach(function (ch) {
+      u += /[ᄀ-ᇿ㄰-㆏㐀-鿿가-힯豈-﫿]/.test(ch) ? 1 : 0.62;
+    });
+    return u;
+  }
+  /* 선물 명단: 큰 화면은 인원에 맞춰 칸 수·글자 크기를 정해 스크롤 없이 한 화면에
+   * 글자 크기 = 줄 높이에 맞춘 크기(vh)와 가장 긴 이름이 칸 너비에 다 들어가는 크기(vw) 중 작은 쪽 */
+  function gridStyle(names) {
+    if (!SCREEN) return '';
+    var n = names.length, units = 3; // 세 글자 이름 기준 (더 긴 이름이 있으면 그만큼 작게)
+    names.forEach(function (nm) { if (nm != null) units = Math.max(units, nameUnits(nm)); });
+    var cols = n <= 8 ? 2 : n <= 18 ? 3 : n <= 32 ? 4 : n <= 50 ? 5 : 6;
+    var rows = Math.max(1, Math.ceil(n / cols));
+    var byRow = Math.max(1.7, Math.min(3.6, 76 / rows * 0.34));
+    var byCol = ((51.8 - (cols - 1) * 0.8) / cols - 2.6) / (2.5 + units); // 명단 칸 너비(vw) − 여백 → 번호 동그라미 + 이름
+    return ' style="--cols:' + cols + ';--rows:' + rows + ';--fs:min(' + byRow.toFixed(2) + 'vh, ' + byCol.toFixed(2) + 'vw)"';
+  }
+  function tagsHTML(r, names, flip, step) {
+    return '<ol class="sv-tags"' + gridStyle(names) + '>' + names.map(function (nm, i) {
+      var wait = nm == null;
+      return '<li class="sv-tag' + (wait ? ' wait' : '') + (!wait && nm === r.me ? ' me' : '') + (flip ? ' flip' : '') +
+        '" style="--i:' + (flip ? i * step / 85 : 0).toFixed(2) + ';--c:' + NO_COLORS[i % NO_COLORS.length] + '">' +
+        '<span class="no">' + (i + 1) + '</span><b>' + (wait ? '?' : esc(nm)) + '</b></li>';
+    }).join('') + '</ol>';
+  }
+
+  function drawBoard(r, mode) {
+    var key = r.done ? 'done:' + r.id : 'wait:' + (r.admin ? (r.attend || 0) + (r.attendError || '') : '');
+    if (key === boardKey && !mode) return;
+    boardKey = key;
+    var el = document.getElementById('d-board'), html;
+    if (r.done) {
+      var step = mode === 'reveal' ? 85 : mode === 'soft' ? 22 : 0;
+      html = '<div class="sv-board-head"><b>Santa’s Gift List</b><span>선물 ' + r.list.length + '개</span></div>' +
+        tagsHTML(r, r.list, step > 0, step);
+    } else if (r.admin && r.attend) {
+      var blanks = []; for (var i = 0; i < r.attend; i++) blanks.push(null);
+      html = '<div class="sv-board-head"><b>Santa’s Gift List</b><span>참석자 ' + r.attend + '명 · 선물 ' + r.attend + '개</span></div>' + tagsHTML(r, blanks, false, 0);
+    } else {
+      html = '<div class="sv-empty" style="--wrap:#2F6B57;--ribbon:#F2C46D">' + T.GIFT_SVG +
+        '<span>' + (r.attendError ? esc(r.attendError) : '산타가 곧 선물 번호를 정해요') + '</span></div>';
+    }
+    el.innerHTML = html;
+    lastHTML['d-board'] = html;
+  }
+
+  function drawMy(r, mode) {
+    if (SCREEN) return;
+    var html = '';
+    if (r.done && r.myNo) {
+      html = '<div class="sv-mygift" style="--wrap:#C8323C;--ribbon:#F2C46D">' + T.GIFT_SVG +
+        '<div><small>' + esc(r.me) + '님의 선물</small><b><em>' + r.myNo + '</em>번</b><span>선물 ' + r.myNo + '번을 찾아 가져가세요</span></div></div>';
+    } else if (r.done) {
+      html = '<p class="sv-vnote" style="margin:0 0 14px">이번 선물 명단에 이름이 없어요. (member 시트 참석여부 기준)</p>';
+    }
+    if (mode === 'reveal' || mode === 'soft') lastHTML['d-my'] = null; // 다시 뽑았을 때 카드 애니메이션을 다시
+    put('d-my', html);
+  }
+
+  function drawMsg(r) {
+    var html;
+    if (!r.done) {
+      html = r.admin
+        ? (r.attendError ? '<p class="ye-err">' + esc(r.attendError) + '</p>'
+          : '<p>산타를 누르면 참석자 <b>' + (r.attend || 0) + '명</b>의 선물 번호가 정해져요</p>')
+        : '<p>사회자가 산타를 부르면 선물 번호가 나와요.<br>이 화면에서 잠시 기다려 주세요.</p><div class="sv-wait" aria-hidden="true"><i></i><i></i><i></i></div>';
+    } else { // 휴대폰은 '내 선물 번호' 카드가 같은 안내를 하므로 큰 화면에만
+      html = (SCREEN ? '<p>내 이름 옆 번호의 선물을 가져가세요 🎁</p>' : '') +
+        (r.admin ? '<div class="sv-gact"><button class="sv-pill light sm" id="d-again" type="button">↻ 다시 뽑기</button></div>' : '');
+    }
+    put('d-msg', html);
+    var again = document.getElementById('d-again');
+    if (again) again.onclick = function () {
+      if (!again.classList.contains('armed')) {
+        again.classList.add('armed'); again.textContent = '한 번 더 누르면 다시 뽑아요';
+        clearTimeout(armT); armT = setTimeout(function () { again.classList.remove('armed'); again.textContent = '↻ 다시 뽑기'; }, 4000);
+        return;
+      }
+      clearTimeout(armT);
+      run(info.id);
+    };
+  }
+
+  /* mode: 'reveal'(방금 뽑음 · 한 장씩 뒤집힘 + 소리 + 색종이) · 'soft'(열자마자 이미 뽑힘 · 빠르게) · 없음(그대로) */
+  function render(r, mode) {
+    var prev = info;
+    info = r;
+    if (!mode && r.done && prev && (!prev.done || prev.id !== r.id)) { // 보고 있는 동안 산타가 뽑음 (또는 다시 뽑음)
+      mode = 'reveal';
+      if (prev.done) T.toast('선물 번호를 다시 뽑았어요');
+    }
+    if (!mode && r.done && !prev) mode = 'soft';
+    santa.classList.toggle('can', r.admin && !r.done);
+    santa.setAttribute('aria-label', r.admin && !r.done ? '산타를 눌러 선물 번호 뽑기' : '산타');
+    put('d-adm', !SCREEN && r.admin ? '<p class="sv-adm"><a class="ye-btn sm outline" href="draw.html?screen=1">🖥 선물 뽑기 큰 화면</a></p>' : '');
+    if (!bubbleT) bubble(defaultBubble());
+    drawMsg(r);
+    drawBoard(r, mode);
+    drawMy(r, mode);
+    if (mode === 'reveal') {
+      var n = r.list.length, mine = r.list.indexOf(r.me);
+      for (var i = 0; i < n; i++) (function (k) {
+        setTimeout(function () {
+          if (SCREEN) YE.sfx.play('good');
+          else if (k === mine) YE.sfx.play('chime', k);
+        }, k * 85 + 150);
+      })(i);
+      setTimeout(function () { T.tune('fanfare'); T.confetti(SCREEN ? 110 : 70); bubble('메리 크리스마스!', 3500); }, n * 85 + 500);
+      if (!SCREEN && mine >= 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  /* 산타 누르기: 관리자만 뽑음 · 다른 사람은 산타가 인사만 */
+  function run(again) {
+    if (busy) return;
+    busy = true;
+    santa.classList.remove('can');
+    hop(); bubble('호호호! 번호를 정하는 중…'); T.tune('jingle');
+    var t0 = Date.now();
+    YE.api('drawRun', again ? { again: again } : {}).then(function (r) {
+      setTimeout(function () {
+        busy = false;
+        if (again) T.toast('선물 번호를 다시 뽑았어요');
+        render(r, 'reveal');
+      }, Math.max(0, 1700 - (Date.now() - t0))); // 징글벨이 울리는 동안 뜸 들이기
+    }, function (e) {
+      busy = false; bubble('');
+      put('d-msg', '<p class="ye-err">' + esc(e.message) + '</p>');
+      if (info) setTimeout(function () { lastHTML['d-msg'] = null; render(info); }, 4000);
+    });
+  }
+  santa.onclick = function () {
+    YE.sfx.unlock();
+    if (!info) return;
+    if (info.admin && !info.done) return run('');
+    hop();
+    bubble(info.done ? '메리 크리스마스!' : '호호호! 조금만 기다려요', 2400);
+  };
+
+  /* 뽑기 전에는 5~6초, 뽑은 뒤에는 20초마다 확인 (다시 뽑기도 알아챔) */
+  YE.every(function () {
+    return YE.api('drawInfo').then(function (r) { if (!busy) render(r); }, function (e) {
+      put('d-msg', '<p class="ye-err">' + esc(e.message) + '</p>');
+    });
+  }, function () { return !info || !info.done ? (SCREEN ? 6000 : 5000) : 20000; });
+})();
+</script>
+</body>
+</html>

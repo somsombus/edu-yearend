@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0F1A33">
 <title>교육혁신원 2026 Year “End Game”</title>
-<script src="common/ye.js?v=5"></script>
-<script src="common/tree.js?v=5"></script>
+<script src="common/ye.js?v=6"></script>
+<script src="common/tree.js?v=6"></script>
 <!-- '눈 내리는 마을' 테마: 제목용 세리프 글꼴(쓰는 글자만 받아옴 · 화면 표시를 막지 않음) + 스타일 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="sv-fonts" rel="stylesheet" media="print" onload="this.media='all'"
   href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="common/village.css?v=5">
+<link rel="stylesheet" href="common/village.css?v=6">
 </head>
 <body class="sv">
 <main id="app"></main>
@@ -102,20 +102,28 @@
     put('adm', r.admin
       ? '<p class="sv-adm"><a class="ye-btn sm outline" href="tree.html?screen=1">🖥 트리 큰 화면</a>' +
         '<a class="ye-btn sm outline" href="results.html">🏆 전체 결과 보기</a></p>' : '');
-    var live = null, playing = null;
+    var live = null, playing = null, v = r.vote || { phase: 'idle' }, d = r.draw || { done: false };
     r.games.forEach(function (g) {
       if (!live && !g.isCreator && (g.phase === 'open' || g.phase === 'countdown')) live = g;
       if (!playing && (g.phase === 'open' || g.phase === 'countdown' || g.phase === 'playing')) playing = g;
     });
+    var voteNow = !live && v.phase === 'open' && !v.voted; // 열린 게임이 없고 투표 중이면 투표 바로가기
+    // 바로가기: 열린 게임 → 투표 → 내 선물 번호 (초록)
     put('yt-live', live ? '<a class="sv-live" href="' + YE.gameUrl(live.id) + '">🎁 <b>' + (live.practice ? '연습 · ' : '') +
-      esc(live.title) + '</b><i>지금 참여하기</i></a>' : '');
+      esc(live.title) + '</b><i>지금 참여하기</i></a>' :
+      voteNow ? '<a class="sv-live" href="vote.html">🗳 <b>베스트 게임 투표</b><i>지금 투표하기</i></a>' :
+      d.done ? '<a class="sv-live green" href="draw.html">🎁 <b>' + (d.myNo ? '내 선물은 ' + d.myNo + '번' : '선물 번호가 나왔어요') + '</b><i>명단 보기</i></a>' : '');
     put('m-games-st', playing ? '지금 진행 중<br>' + esc(playing.title) :
+      v.phase === 'open' ? '베스트 게임<br>투표 중이에요' :
+      d.done ? '선물 번호가<br>나왔어요' :
+      v.phase === 'closed' ? '베스트 게임<br>발표했어요' :
       r.games.length ? '선물상자 ' + r.games.length + '개가<br>기다리고 있어요' : '선물상자를 열고<br>게임에 참여해요');
     var card = document.getElementById('m-games');
-    if (card) card.classList.toggle('live', !!playing);
-    // 보고 있는 동안 게임이 새로 열리면 반짝 소리 (화면을 한 번 터치한 뒤부터 소리 남)
-    if (liveId !== undefined && live && live.id !== liveId) YE.sfx.play('open');
-    liveId = live ? live.id : null;
+    if (card) card.classList.toggle('live', !!playing || v.phase === 'open');
+    // 보고 있는 동안 게임이(또는 투표가) 새로 열리면 반짝 소리 (화면을 한 번 터치한 뒤부터 소리 남)
+    var key = live ? live.id : voteNow ? '__vote' : null;
+    if (liveId !== undefined && key && key !== liveId) YE.sfx.play('open');
+    liveId = key;
   }
 
   if (YE.auth.token) {
