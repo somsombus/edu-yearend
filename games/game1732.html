@@ -108,11 +108,11 @@ function setup(g){
 function catchFish(g,f){
  if(!f || !g.letters.includes(f.word)){g.msg.textContent=f?'방해 물고기! 점수 변화 없어요.':'놓쳤어요! 물고기를 톡 누르세요.';return;}
  if(g.bag.has(f.word)){g.msg.textContent=`‘${f.word}’은 이미 낚았어요.`;return;}
- g.bag.add(f.word);g.msg.textContent=`‘${f.word}’ 낚았다!`;
+ g.bag.add(f.word);YearEndGame.addScore(1);g.msg.textContent=`‘${f.word}’ 낚았다! +1점`;
  g.slots.forEach((el,i)=>el.classList.toggle('caught',g.bag.has(g.letters[i])));
  if(g.bag.size===g.letters.length){
   YearEndGame.addScore(100);
-  if(g.stage+1<stages.length){const done=stages[g.stage++];setup(g);g.msg.textContent=`${done} 완성! +100점 · ${g.stage+1}/4단계`;}else{g.done=true;g.fish.forEach(f=>f.el.remove());g.fish=[];g.msg.textContent='네 단계 모두 완성! 총 400점';}
+  if(g.stage+1<stages.length){const done=stages[g.stage++];setup(g);g.msg.textContent=`${done} 완성! +100점 · ${g.stage+1}/4단계`;}else{g.done=true;g.fish.forEach(f=>f.el.remove());g.fish=[];g.msg.textContent='네 단계 모두 완성! +100점';}
  }
 }
 function frame(g,t){
@@ -142,7 +142,7 @@ function frame(g,t){
 }
 YearEndGame.init({
  title:'교육혁신원 글자 낚시',
- howTo:'물고기를 터치해 위에 표시된 글자를 순서 없이 낚으세요. 단어 하나를 완성할 때마다 100점!',
+ howTo:'물고기를 터치해 위에 표시된 글자를 순서 없이 낚으세요. 글자 하나에 1점, 단어 하나를 완성할 때마다 100점!',
  onStart:function(area){
   stop();area.innerHTML='<div class="fg"><header><div class="fg-title">🎣 교육혁신원 글자 낚시</div><div class="fg-slots"></div></header><div class="fg-sea" aria-label="낚시터"><div class="fg-line" hidden></div></div><div class="fg-msg">물고기를 톡! 교·육·혁·신·원만 모으세요.</div></div>';
   const sea=area.querySelector('.fg-sea');
