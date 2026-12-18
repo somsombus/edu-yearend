@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>단웅이의 크리스마스 트리 완성</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  /* ▼ 게임 스타일 — 모든 선택자는 #game-area 로 시작 */
+  #game-area {
+    background: #0f172a;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  #game-area .tree-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #game-area .hud-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  #game-area .hud-pill {
+    padding: 7px 13px;
+    border: 2px solid #0f172a;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  #game-area .hud-pill.rush {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #7f1d1d;
+  }
+
+  #game-area .help-btn {
+    pointer-events: auto;
+    padding: 8px 15px;
+    border: 2px solid #0f172a;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  #game-area .rule-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.65);
+  }
+
+  #game-area .rule-backdrop.hidden {
+    display: none;
+  }
+
+  #game-area .rule-card {
+    width: 100%;
+    max-width: 380px;
+    max-height: 92%;
+    overflow-y: auto;
+    padding: 22px 18px;
+    border: 3px solid #16a34a;
+    border-radius: 22px;
+    background: #ffffff;
+    color: #0f172a;
+    box-sizing: border-box;
+  }
+
+  #game-area .rule-title {
+    margin: 0 0 12px;
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1.3;
+    color: #0f172a;
+  }
+
+  #game-area .rule-list {
+    margin: 0 0 16px;
+    padding-left: 18px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: #1e293b;
+  }
+
+  #game-area .rule-list li {
+    margin-bottom: 7px;
+  }
+
+  #game-area .rule-start-btn {
+    display: block;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 14px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+
+  #game-area .status-banner {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 18px;
+    z-index: 4;
+    padding: 11px 16px;
+    border: 2px solid #0f172a;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.35;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  #game-area .status-banner.visible {
+    opacity: 1;
+  }
+
+  #game-area .end-summary {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 50%;
+    z-index: 6;
+    transform: translateY(-50%);
+    padding: 24px 20px;
+    border: 3px solid #16a34a;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.97);
+    color: #0f172a;
+    text-align: center;
+    pointer-events: none;
+    display: none;
+  }
+
+  #game-area .end-summary.visible {
+    display: block;
+  }
+
+  #game-area .end-summary-count {
+    font-size: 28px;
+    font-weight: 900;
+    color: #15803d;
+    line-height: 1.3;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-area"></div>
+
+<script>
+(function () {
+  var ORNAMENTS_PER_TREE = 6;
+  var MAX_CARRY = 2;
+
+  var canvas = null;
+  var ctx = null;
+  var bannerEl = null;
+  var comboPillEl = null;
+  var treePillEl = null;
+  var helpBtnEl = null;
+  var ruleBackdropEl = null;
+  var ruleStartBtnEl = null;
+  var endSummaryEl = null;
+  var endCountEl = null;
+  var areaEl = null;
+
+  var rafId = null;
+  var lastTime = 0;
+  var inputEnabled = false;
+  var pointerActive = false;
+  var ruleOpen = false;
+
+  var pointerStartX = 0;
+  var pointerStartY = 0;
+  var pointerStartTime = 0;
+  var lastMoveX = 0;
+  var lastMoveY = 0;
+  var lastMoveTime = 0;
+
+  var width = 0;
+  var height = 0;
+
+  var player = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    radius: 26,
+    baseSpeed: 350,
+    stunTime: 0,
+    invulnTime: 0,
+    jumpTime: 0,
+    jumpDuration: 0.45,
+    jumpCooldown: 0,
+    flipDir: 1,
+    stepPhase: 0,
+    carrying: [] // 최대 2개: [{ emoji, points }]
+  };
+
+  var treeZone = {
+    x: 0,
+    y: 0,
+    w: 156,
+    h: 214,
+    cx: 0,
+    cy: 0
+  };
+
+  var treeSlots = [];
+  var placedOrnaments = [];
+  var ornaments = [];
+  var obstacles = [];
+  var snowFlakes = [];
+  var effects = [];
+  var sparkles = [];
+
+  var combo = 0;
+  var completedTrees = 0;
+  var rushActive = false;
+  var ornamentSpawnAcc = 0;
+  var obstacleSpawnAcc = 0;
+  var bannerTimer = 0;
+
+  function showBanner(msg, durationSec) {
+    if (!bannerEl) return;
+    bannerEl.textContent = msg;
+    bannerEl.classList.add('visible');
+    bannerTimer = durationSec || 1.2;
+  }
+
+  function updateHud() {
+    if (comboPillEl) {
+      comboPillEl.textContent = '콤보 x' + combo;
+    }
+    if (treePillEl) {
+      if (rushActive) {
+        treePillEl.textContent = '🎄 ' + completedTrees + '개 · 1.5배!';
+        treePillEl.classList.add('rush');
+      } else {
+        treePillEl.textContent = '🎄 ' + completedTrees + '개 (' + placedOrnaments.length + '/' + ORNAMENTS_PER_TREE + ')';
+        treePillEl.classList.remove('rush');
+      }
+    }
+  }
+
+  function setRuleOpen(open) {
+    ruleOpen = !!open;
+    pointerActive = false;
+    if (ruleBackdropEl) {
+      if (ruleOpen) ruleBackdropEl.classList.remove('hidden');
+      else ruleBackdropEl.classList.add('hidden');
+    }
+  }
+
+  function layoutTreeZone() {
+    treeZone.w = Math.min(164, Math.max(134, width * 0.36));
+    treeZone.h = Math.min(228, Math.max(192, height * 0.32));
+    treeZone.x = width - treeZone.w - 14;
+    treeZone.y = height * 0.48 - treeZone.h * 0.5;
+    treeZone.cx = treeZone.x + treeZone.w * 0.5;
+    treeZone.cy = treeZone.y + treeZone.h * 0.5;
+
+    var topY = treeZone.y + 46;
+    var botY = treeZone.y + treeZone.h - 36;
+    treeSlots = [
+      { rx: 0, ry: topY - treeZone.cy },
+      { rx: -24, ry: topY + 32 - treeZone.cy },
+      { rx: 24, ry: topY + 32 - treeZone.cy },
+      { rx: -36, ry: botY - 26 - treeZone.cy },
+      { rx: 0, ry: botY - 22 - treeZone.cy },
+      { rx: 36, ry: botY - 26 - treeZone.cy }
+    ];
+  }
+
+  function initSnow() {
+    snowFlakes = [];
+    for (var i = 0; i < 36; i++) {
+      snowFlakes.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: 1.5 + Math.random() * 2.5,
+        vy: 28 + Math.random() * 42,
+        vx: -10 + Math.random() * 20
+      });
+    }
+  }
+
+  function spawnTreeCelebration(cx, cy) {
+    effects.push({
+      x: cx,
+      y: cy,
+      r: 18,
+      maxR: 115,
+      life: 0.65,
+      maxLife: 0.65,
+      celebrate: true
+    });
+
+    var palette = ['#fde047', '#f87171', '#4ade80', '#38bdf8', '#ffffff'];
+    for (var i = 0; i < 24; i++) {
+      var ang = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.2;
+      var spd = 75 + Math.random() * 125;
+      sparkles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        size: 5 + Math.random() * 5,
+        color: palette[i % palette.length],
+        life: 0.7 + Math.random() * 0.25,
+        maxLife: 0.95
+      });
+    }
+  }
+
+  function clampPlayerPos(x, y) {
+    var pad = player.radius + 6;
+    return {
+      x: Math.max(pad, Math.min(width - pad, x)),
+      y: Math.max(pad, Math.min(height - pad, y))
+    };
+  }
+
+  function loseCarriedAndCombo(reasonText, penalty) {
+    var dropped = player.carrying.length > 0;
+    player.carrying = [];
+    combo = 0;
+    updateHud();
+    YearEndGame.addScore(-penalty);
+    if (dropped) {
+      showBanner(reasonText + ' 오너먼트를 떨어뜨렸어요! (-' + penalty + '점)', 1.2);
+    } else {
+      showBanner(reasonText + ' (-' + penalty + '점)', 1.0);
+    }
+  }
+
+  function tryJumpFlip(dirX, dirY) {
+    if (!inputEnabled || ruleOpen || !YearEndGame.isPlaying()) return false;
+    if (player.stunTime > 0 || player.jumpTime > 0 || player.jumpCooldown > 0) return false;
+
+    player.jumpTime = player.jumpDuration;
+    player.jumpCooldown = 0.65;
+    player.flipDir = dirX < -2 ? -1 : 1;
+
+    var len = Math.hypot(dirX, dirY);
+    if (len > 12) {
+      var hopDist = Math.min(len * 0.9, 125);
+      var nextPos = clampPlayerPos(
+        player.x + (dirX / len) * hopDist,
+        player.y + (dirY / len) * hopDist
+      );
+      player.targetX = nextPos.x;
+      player.targetY = nextPos.y;
+    }
+
+    YearEndGame.beep([{ note: 'C5', dur: 0.06, type: 'triangle', vol: 0.3 }, { note: 'G5', at: 0.05, dur: 0.08, type: 'triangle', vol: 0.32 }]);
+    return true;
+  }
+
+  function buildHudAndRuleUi(area) {
+    var hud = document.createElement('div');
+    hud.className = 'hud-bar';
+
+    comboPillEl = document.createElement('div');
+    comboPillEl.className = 'hud-pill';
+    comboPillEl.textContent = '콤보 x0';
+
+    treePillEl = document.createElement('div');
+    treePillEl.className = 'hud-pill';
+    treePillEl.textContent = '🎄 0개 (0/6)';
+
+    helpBtnEl = document.createElement('button');
+    helpBtnEl.type = 'button';
+    helpBtnEl.className = 'help-btn';
+    helpBtnEl.textContent = '규칙';
+
+    hud.appendChild(comboPillEl);
+    hud.appendChild(treePillEl);
+    hud.appendChild(helpBtnEl);
+    area.appendChild(hud);
+
+    endSummaryEl = document.createElement('div');
+    endSummaryEl.className = 'end-summary';
+
+    endCountEl = document.createElement('div');
+    endCountEl.className = 'end-summary-count';
+
+    endSummaryEl.appendChild(endCountEl);
+    area.appendChild(endSummaryEl);
+
+    ruleBackdropEl = document.createElement('div');
+    ruleBackdropEl.className = 'rule-backdrop';
+
+    var card = document.createElement('div');
+    card.className = 'rule-card';
+
+    var title = document.createElement('p');
+    title.className = 'rule-title';
+    title.textContent = '단웅이의 크리스마스 트리 완성 규칙';
+
+    var list = document.createElement('ul');
+    list.className = 'rule-list';
+
+    var lines = [
+      '트리 장식하기: 오너먼트(⭐ +15점, 🔴 +15점, 🟡 +18점, 🍬 +20점)를 최대 2개까지 들어 큰 크리스마스 트리(🎄)에 장식하세요!',
+      '트리 완성 축하: 오너먼트 6개를 장식하면 트리가 완성되며 반짝이는 축하 이펙트와 +30점 보너스를 받습니다.',
+      '연속 콤보 & 러시: 연속 장식 시 콤보당 +5점 추가, 남은 20초부터는 점수가 1.5배가 됩니다.',
+      '조작 & 피하기: 드래그로 이동, 빠른 탭·스와이프로 옆돌기 점프! 장애물에 닿으면 오너먼트와 콤보를 잃어요(-6점).'
+    ];
+
+    for (var i = 0; i < lines.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = lines[i];
+      list.appendChild(li);
+    }
+
+    ruleStartBtnEl = document.createElement('button');
+    ruleStartBtnEl.type = 'button';
+    ruleStartBtnEl.className = 'rule-start-btn';
+    ruleStartBtnEl.textContent = '트리 꾸미기 시작!';
+
+    card.appendChild(title);
+    card.appendChild(list);
+    card.appendChild(ruleStartBtnEl);
+    ruleBackdropEl.appendChild(card);
+    area.appendChild(ruleBackdropEl);
+  }
+
+  function spawnOrnament() {
+    if (ornaments.length >= 10) return;
+    var pool = [
+      { emoji: '⭐', points: 15 },
+      { emoji: '🔴', points: 15 },
+      { emoji: '🟡', points: 18 },
+      { emoji: '🍬', points: 20 }
+    ];
+    var pick = pool[Math.floor(Math.random() * pool.length)];
+
+    var spawnX = Math.random() * Math.max(100, width * 0.52) + 28;
+    var spawnY = Math.random() * Math.max(120, height - 150) + 74;
+
+    ornaments.push({
+      x: spawnX,
+      y: spawnY,
+      r: 18,
+      emoji: pick.emoji,
+      points: pick.points,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  function spawnObstacle() {
+    if (obstacles.length >= 16) return;
+    var speedBoost = rushActive ? 1.32 : 1.0 + Math.min(0.2, (60 - Math.max(0, YearEndGame.timeLeft())) / 180);
+    var isBox = Math.random() < 0.45;
+    var r = isBox ? 18 : 15;
+
+    var side = Math.floor(Math.random() * 4);
+    var x = 0;
+    var y = 0;
+    var vx = 0;
+    var vy = 0;
+    var baseSpeed = (isBox ? 118 : 142) * speedBoost;
+
+    if (side === 0) {
+      x = Math.random() * (width - 40) + 20;
+      y = -r;
+      vx = (Math.random() - 0.5) * 80;
+      vy = baseSpeed;
+    } else if (side === 1) {
+      x = Math.random() * (width - 40) + 20;
+      y = height + r;
+      vx = (Math.random() - 0.5) * 80;
+      vy = -baseSpeed;
+    } else if (side === 2) {
+      x = -r;
+      y = Math.random() * (height - 100) + 60;
+      vx = baseSpeed;
+      vy = (Math.random() - 0.5) * 80;
+    } else {
+      x = width + r;
+      y = Math.random() * (height - 100) + 60;
+      vx = -baseSpeed;
+      vy = (Math.random() - 0.5) * 80;
+    }
+
+    obstacles.push({
+      x: x,
+      y: y,
+      vx: vx,
+      vy: vy,
+      r: r,
+      isBox: isBox,
+      rot: 0,
+      vRot: (Math.random() - 0.5) * 4.5
+    });
+  }
+
+  function resetState(area) {
+    area.innerHTML = '';
+
+    canvas = document.createElement('canvas');
+    canvas.className = 'tree-canvas';
+    area.appendChild(canvas);
+    ctx = canvas.getContext('2d');
+
+    bannerEl = document.createElement('div');
+    bannerEl.className = 'status-banner';
+    area.appendChild(bannerEl);
+
+    buildHudAndRuleUi(area);
+
+    width = Math.max(240, area.clientWidth);
+    height = Math.max(320, area.clientHeight);
+    canvas.width = width;
+    canvas.height = height;
+
+    layoutTreeZone();
+    initSnow();
+
+    var startX = Math.max(46, width * 0.22);
+    var startY = height * 0.48;
+    player.x = startX;
+    player.y = startY;
+    player.targetX = startX;
+    player.targetY = startY;
+    player.stunTime = 0;
+    player.invulnTime = 0;
+    player.jumpTime = 0;
+    player.jumpCooldown = 0;
+    player.flipDir = 1;
+    player.stepPhase = 0;
+    player.carrying = [];
+
+    placedOrnaments = [];
+    ornaments = [];
+    obstacles = [];
+    effects = [];
+    sparkles = [];
+
+    combo = 0;
+    completedTrees = 0;
+    rushActive = false;
+    ornamentSpawnAcc = 0;
+    obstacleSpawnAcc = 0;
+    bannerTimer = 0;
+    pointerActive = false;
+    inputEnabled = true;
+    lastTime = performance.now();
+
+    spawnOrnament();
+    spawnOrnament();
+    spawnOrnament();
+    spawnOrnament();
+    updateHud();
+    setRuleOpen(true);
+  }
+
+  function updateTargetFromEvent(e) {
+    if (!inputEnabled || ruleOpen || !YearEndGame.isPlaying() || !canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left;
+    var py = e.clientY - rect.top;
+    var clamped = clampPlayerPos(px, py);
+    player.targetX = clamped.x;
+    player.targetY = clamped.y;
+    return { x: px, y: py };
+  }
+
+  function onPointerDown(e) {
+    if (!inputEnabled || ruleOpen || !YearEndGame.isPlaying()) return;
+    pointerActive = true;
+    var pos = updateTargetFromEvent(e);
+    if (pos) {
+      pointerStartX = pos.x;
+      pointerStartY = pos.y;
+      lastMoveX = pos.x;
+      lastMoveY = pos.y;
+    }
+    pointerStartTime = performance.now();
+    lastMoveTime = pointerStartTime;
+  }
+
+  function onPointerMove(e) {
+    if (!inputEnabled || ruleOpen || !pointerActive || !YearEndGame.isPlaying()) return;
+    var pos = updateTargetFromEvent(e);
+    if (!pos) return;
+    var now = performance.now();
+    var dtMove = Math.max(0.016, (now - lastMoveTime) / 1000);
+    var dx = pos.x - lastMoveX;
+    var dy = pos.y - lastMoveY;
+    var speedPx = Math.hypot(dx, dy) / dtMove;
+
+    if (speedPx > 950 && Math.hypot(dx, dy) > 24) {
+      tryJumpFlip(dx, dy);
+    }
+
+    lastMoveX = pos.x;
+    lastMoveY = pos.y;
+    lastMoveTime = now;
+  }
+
+  function onPointerUp(e) {
+    if (!pointerActive) return;
+    pointerActive = false;
+    if (!inputEnabled || ruleOpen || !YearEndGame.isPlaying()) return;
+
+    var elapsedMs = performance.now() - pointerStartTime;
+    var px = lastMoveX;
+    var py = lastMoveY;
+    if (canvas && typeof e.clientX === 'number') {
+      var rect = canvas.getBoundingClientRect();
+      px = e.clientX - rect.left;
+      py = e.clientY - rect.top;
+    }
+    var moveDist = Math.hypot(px - pointerStartX, py - pointerStartY);
+
+    if (elapsedMs <= 180 && moveDist < 18) {
+      tryJumpFlip(player.targetX - player.x, player.targetY - player.y);
+    }
+  }
+
+  function onHelpClick(e) {
+    e.stopPropagation();
+    if (!inputEnabled) return;
+    setRuleOpen(true);
+  }
+
+  function onStartRuleClick(e) {
+    e.stopPropagation();
+    setRuleOpen(false);
+    lastTime = performance.now();
+  }
+
+  function drawWinterBackground() {
+    var grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, rushActive ? '#1e1b4b' : '#0f172a');
+    grad.addColorStop(0.65, rushActive ? '#312e81' : '#1e3a5f');
+    grad.addColorStop(1, '#e2e8f0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.ellipse(width * 0.5, height + 10, width * 0.72, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (var i = 0; i < snowFlakes.length; i++) {
+      var s = snowFlakes[i];
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawChristmasTree() {
+    var cx = treeZone.cx;
+    var topY = treeZone.y + 18;
+    var botY = treeZone.y + treeZone.h - 24;
+    var hasCargo = player.carrying.length > 0;
+
+    ctx.save();
+
+    var pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+    ctx.fillStyle = hasCargo
+      ? 'rgba(34, 197, 94, ' + (0.24 + pulse * 0.14) + ')'
+      : 'rgba(255, 255, 255, 0.12)';
+    ctx.strokeStyle = hasCargo ? '#4ade80' : 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = hasCargo ? 3.5 : 2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.roundRect(treeZone.x, treeZone.y, treeZone.w, treeZone.h, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 큼직한 나무 밑동
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 14, botY - 14, 28, 22, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // 큼직한 초록 트리 3단
+    var tiers = [
+      { y0: topY + 12, y1: topY + 62, halfW: 38 },
+      { y0: topY + 44, y1: topY + 106, halfW: 54 },
+      { y0: topY + 78, y1: botY - 12, halfW: 70 }
+    ];
+    for (var t = 0; t < tiers.length; t++) {
+      var tr = tiers[t];
+      ctx.fillStyle = t === 0 ? '#22c55e' : (t === 1 ? '#16a34a' : '#15803d');
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, tr.y0);
+      ctx.lineTo(cx - tr.halfW, tr.y1);
+      ctx.lineTo(cx + tr.halfW, tr.y1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '26px sans-serif';
+    ctx.fillText('⭐', cx, topY + 6);
+
+    ctx.font = '22px sans-serif';
+    for (var i = 0; i < placedOrnaments.length; i++) {
+      var slot = treeSlots[i];
+      if (!slot) continue;
+      ctx.fillText(placedOrnaments[i], cx + slot.rx, treeZone.cy + slot.ry);
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 13px sans-serif';
+    ctx.fillText('트리 ' + placedOrnaments.length + '/' + ORNAMENTS_PER_TREE, cx, treeZone.y + treeZone.h - 9);
+
+    ctx.restore();
+  }
+
+  function drawSparkle(cx, cy, r, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+    ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+    ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+    ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function getJumpProgress() {
+    if (player.jumpTime <= 0) return 0;
+    return 1 - Math.max(0, player.jumpTime) / player.jumpDuration;
+  }
+
+  function drawDanung() {
+    var jp = getJumpProgress();
+    var isJumping = player.jumpTime > 0;
+    var lift = isJumping ? Math.sin(jp * Math.PI) * 26 : 0;
+    var flipAngle = isJumping ? jp * Math.PI * 2 * player.flipDir : 0;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    var shadowScale = isJumping ? (1 - Math.sin(jp * Math.PI) * 0.35) : 1;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 20 * shadowScale, 6.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(player.x, player.y - lift);
+
+    if (player.invulnTime > 0 && Math.floor(player.invulnTime * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.65;
+    }
+
+    var bob = 0;
+    var sway = 0;
+    if (isJumping) {
+      ctx.rotate(flipAngle);
+    } else if (player.stunTime > 0) {
+      sway = Math.sin(player.stunTime * 28) * 0.14;
+    } else if (pointerActive) {
+      bob = Math.sin(player.stepPhase) * 2.5;
+      sway = Math.sin(player.stepPhase) * 0.06;
+    }
+    ctx.translate(0, bob);
+    ctx.rotate(sway);
+
+    ctx.fillStyle = '#252b38';
+    ctx.strokeStyle = '#11151d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(17, 17, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#181c26';
+    ctx.beginPath();
+    ctx.arc(-14, -27, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(14, -27, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#252b38';
+    ctx.beginPath();
+    ctx.roundRect(-14, 10, 11, 15, 4);
+    ctx.roundRect(3, 10, 11, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#11151d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-12, 12);
+    ctx.lineTo(-7, 15);
+    ctx.lineTo(-2, 12);
+    ctx.lineTo(3, 15);
+    ctx.lineTo(8, 12);
+    ctx.lineTo(12, 14);
+    ctx.stroke();
+
+    ctx.fillStyle = '#252b38';
+    ctx.strokeStyle = '#11151d';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-18, -5);
+    ctx.quadraticCurveTo(-29, -12, -25, -24);
+    ctx.lineTo(-19, -22);
+    ctx.quadraticCurveTo(-21, -13, -15, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-22, -24, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(18, -5);
+    ctx.quadraticCurveTo(29, -12, 25, -24);
+    ctx.lineTo(19, -22);
+    ctx.quadraticCurveTo(21, -13, 15, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(22, -24, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#252b38';
+    ctx.beginPath();
+    ctx.arc(0, -14, 18.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e75eb';
+    ctx.strokeStyle = '#0f3d7a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-20, -9, 40, 22, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 7.2px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Inno Edu', 0, 3);
+
+    drawSparkle(-15, -3, 3.2, '#fde047');
+    drawSparkle(15, -4, 3.2, '#ffffff');
+
+    ctx.fillStyle = '#fce4c4';
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 9.5, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#11151d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -21);
+    ctx.lineTo(-4, -20);
+    ctx.moveTo(4, -20);
+    ctx.lineTo(10, -21);
+    ctx.stroke();
+
+    ctx.fillStyle = '#11151d';
+    ctx.beginPath();
+    ctx.arc(-6, -15.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(6, -15.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-5.3, -16.2, 0.8, 0, Math.PI * 2);
+    ctx.arc(6.7, -16.2, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#11151d';
+    ctx.beginPath();
+    ctx.ellipse(0, -11.5, 3.3, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#11151d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -8, 2.5, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff6a2b';
+    ctx.beginPath();
+    ctx.arc(-12.5, -11, 3.8, 0, Math.PI * 2);
+    ctx.arc(12.5, -11, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (player.stunTime > 0) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -4, 28, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 들고 있는 오너먼트 표시 (최대 2개)
+    if (player.carrying.length > 0) {
+      ctx.font = '24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (player.carrying.length === 1) {
+        ctx.fillText(player.carrying[0].emoji, 0, -44);
+      } else {
+        ctx.fillText(player.carrying[0].emoji, -14, -44);
+        ctx.fillText(player.carrying[1].emoji, 14, -44);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function step(now) {
+    if (!inputEnabled) return;
+
+    var dt = (now - lastTime) / 1000;
+    if (dt > 0.05) dt = 0.05;
+    if (dt < 0) dt = 0;
+    lastTime = now;
+
+    var playing = YearEndGame.isPlaying();
+    var activePlay = playing && !ruleOpen;
+
+    if (bannerTimer > 0) {
+      bannerTimer -= dt;
+      if (bannerTimer <= 0 && bannerEl) {
+        bannerEl.classList.remove('visible');
+      }
+    }
+
+    if (!ruleOpen) {
+      for (var s = 0; s < snowFlakes.length; s++) {
+        var fl = snowFlakes[s];
+        fl.x += fl.vx * dt;
+        fl.y += fl.vy * dt;
+        if (fl.y > height + 8) {
+          fl.y = -8;
+          fl.x = Math.random() * width;
+        }
+        if (fl.x < -8) fl.x = width + 8;
+        if (fl.x > width + 8) fl.x = -8;
+      }
+    }
+
+    if (activePlay) {
+      var leftSec = Math.max(0, YearEndGame.timeLeft());
+      if (!rushActive && leftSec <= 20) {
+        rushActive = true;
+        updateHud();
+        YearEndGame.sound('chime');
+        showBanner('🎄 후반 20초 러시! 점수 1.5배!', 1.8);
+      }
+
+      if (player.invulnTime > 0) {
+        player.invulnTime = Math.max(0, player.invulnTime - dt);
+      }
+      if (player.jumpCooldown > 0) {
+        player.jumpCooldown = Math.max(0, player.jumpCooldown - dt);
+      }
+      if (player.jumpTime > 0) {
+        player.jumpTime = Math.max(0, player.jumpTime - dt);
+      }
+
+      if (player.stunTime > 0) {
+        player.stunTime = Math.max(0, player.stunTime - dt);
+      } else {
+        var dx = player.targetX - player.x;
+        var dy = player.targetY - player.y;
+        var dist = Math.hypot(dx, dy);
+        if (dist > 1.5) {
+          var carryFactor = player.carrying.length === 2 ? 0.78 : (player.carrying.length === 1 ? 0.9 : 1.0);
+          var jumpFactor = player.jumpTime > 0 ? 1.25 : 1.0;
+          var moveSpeed = player.baseSpeed * carryFactor * jumpFactor;
+          var move = Math.min(dist, moveSpeed * dt);
+          player.x += (dx / dist) * move;
+          player.y += (dy / dist) * move;
+          player.stepPhase += dt * 16;
+        }
+      }
+
+      // 트리 구역 도착 시 들고 있는 오너먼트 모두 장식
+      if (
+        player.carrying.length > 0 &&
+        player.x >= treeZone.x && player.x <= treeZone.x + treeZone.w &&
+        player.y >= treeZone.y && player.y <= treeZone.y + treeZone.h
+      ) {
+        var pts = 0;
+        var justCompletedTree = false;
+        var countBrought = player.carrying.length;
+
+        for (var cIdx = 0; cIdx < countBrought; cIdx++) {
+          var item = player.carrying[cIdx];
+          combo++;
+          placedOrnaments.push(item.emoji);
+          pts += item.points + Math.min(25, (combo - 1) * 5);
+
+          if (placedOrnaments.length >= ORNAMENTS_PER_TREE) {
+            completedTrees++;
+            pts += 30;
+            placedOrnaments = [];
+            justCompletedTree = true;
+          }
+        }
+
+        var finalPts = Math.round(pts * (rushActive ? 1.5 : 1));
+        YearEndGame.addScore(finalPts);
+        player.carrying = [];
+
+        if (justCompletedTree) {
+          spawnTreeCelebration(treeZone.cx, treeZone.cy);
+          YearEndGame.sound('chime');
+          showBanner('🎄 크리스마스 트리 완성! +' + finalPts + '점!', 1.45);
+        } else {
+          effects.push({
+            x: treeZone.cx,
+            y: treeZone.cy,
+            r: 14,
+            maxR: 68,
+            life: 0.35,
+            maxLife: 0.35,
+            celebrate: false
+          });
+          YearEndGame.beep([{ note: 'C5', dur: 0.06 }, { note: 'E5', at: 0.06, dur: 0.06 }, { note: 'G5', at: 0.12, dur: 0.12 }]);
+          showBanner('장식 성공! +' + finalPts + '점 (콤보 x' + combo + ')', 1.25);
+        }
+
+        updateHud();
+      }
+
+      ornamentSpawnAcc += dt;
+      if (ornamentSpawnAcc >= 0.85) {
+        ornamentSpawnAcc = 0;
+        spawnOrnament();
+      }
+
+      var spawnInterval = rushActive ? 0.85 : 1.35;
+      obstacleSpawnAcc += dt;
+      if (obstacleSpawnAcc >= spawnInterval) {
+        obstacleSpawnAcc = 0;
+        spawnObstacle();
+      }
+    }
+
+    if (!ruleOpen) {
+      for (var i = obstacles.length - 1; i >= 0; i--) {
+        var obs = obstacles[i];
+        obs.x += obs.vx * dt;
+        obs.y += obs.vy * dt;
+        obs.rot += obs.vRot * dt;
+
+        if (activePlay && player.jumpTime <= 0 && player.invulnTime <= 0) {
+          var hitDist = Math.hypot(obs.x - player.x, obs.y - player.y);
+          if (hitDist < obs.r + player.radius - 5) {
+            player.stunTime = 0.45;
+            player.invulnTime = 0.9;
+            YearEndGame.beep({ note: 'A4', to: 'C3', dur: 0.18, type: 'square', vol: 0.3 });
+            loseCarriedAndCombo('장애물에 부딪혔어요!', 6);
+            obstacles.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (obs.x < -60 || obs.x > width + 60 || obs.y < -60 || obs.y > height + 60) {
+          obstacles.splice(i, 1);
+        }
+      }
+
+      for (var j = ornaments.length - 1; j >= 0; j--) {
+        var or = ornaments[j];
+        or.phase += dt * 4.5;
+
+        if (activePlay && player.carrying.length < MAX_CARRY) {
+          var pickDist = Math.hypot(or.x - player.x, or.y - player.y);
+          if (pickDist < or.r + player.radius + (player.jumpTime > 0 ? 8 : 0)) {
+            player.carrying.push({ emoji: or.emoji, points: or.points });
+            YearEndGame.beep({ note: 'C6', dur: 0.08, type: 'triangle', vol: 0.32 });
+            if (player.carrying.length >= MAX_CARRY) {
+              showBanner(or.emoji + ' 픽업! (2/2 가득 참) 🎄 트리로 가세요!', 1.15);
+            } else {
+              showBanner(or.emoji + ' 픽업! (1/2) 하나 더 들거나 🎄 트리로 가세요!', 1.1);
+            }
+            ornaments.splice(j, 1);
+          }
+        }
+      }
+
+      for (var k = effects.length - 1; k >= 0; k--) {
+        var ef = effects[k];
+        ef.life -= dt;
+        var prog = 1 - Math.max(0, ef.life) / ef.maxLife;
+        ef.r = 14 + (ef.maxR - 14) * prog;
+        if (ef.life <= 0) {
+          effects.splice(k, 1);
+        }
+      }
+
+      for (var sp = sparkles.length - 1; sp >= 0; sp--) {
+        var p = sparkles[sp];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 90 * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          sparkles.splice(sp, 1);
+        }
+      }
+    }
+
+    ctx.clearRect(0, 0, width, height);
+    drawWinterBackground();
+    drawChristmasTree();
+
+    for (var k2 = 0; k2 < effects.length; k2++) {
+      var ef2 = effects[k2];
+      var alpha = Math.max(0, ef2.life / ef2.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ef2.celebrate ? '#4ade80' : '#fde047';
+      ctx.lineWidth = ef2.celebrate ? 4 : 3;
+      ctx.beginPath();
+      ctx.arc(ef2.x, ef2.y, ef2.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (var sp2 = 0; sp2 < sparkles.length; sp2++) {
+      var p2 = sparkles[sp2];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p2.life / p2.maxLife);
+      drawSparkle(p2.x, p2.y, p2.size, p2.color);
+      ctx.restore();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (var j2 = 0; j2 < ornaments.length; j2++) {
+      var or2 = ornaments[j2];
+      var scale = 1 + Math.sin(or2.phase) * 0.08;
+      ctx.save();
+      ctx.translate(or2.x, or2.y);
+      ctx.scale(scale, scale);
+      ctx.font = '28px sans-serif';
+      ctx.fillText(or2.emoji, 0, 0);
+      ctx.restore();
+    }
+
+    for (var i2 = 0; i2 < obstacles.length; i2++) {
+      var obs2 = obstacles[i2];
+      ctx.save();
+      ctx.translate(obs2.x, obs2.y);
+      ctx.rotate(obs2.rot);
+      ctx.font = obs2.isBox ? '28px sans-serif' : '26px sans-serif';
+      ctx.fillText(obs2.isBox ? '🎁' : '❄️', 0, 0);
+      ctx.restore();
+    }
+
+    drawDanung();
+
+    rafId = requestAnimationFrame(step);
+  }
+
+  function bindEvents(area) {
+    areaEl = area;
+    area.addEventListener('pointerdown', onPointerDown);
+    area.addEventListener('pointermove', onPointerMove);
+    area.addEventListener('pointerup', onPointerUp);
+    area.addEventListener('pointercancel', onPointerUp);
+    if (helpBtnEl) helpBtnEl.addEventListener('click', onHelpClick);
+    if (ruleStartBtnEl) ruleStartBtnEl.addEventListener('click', onStartRuleClick);
+  }
+
+  function unbindEvents() {
+    if (helpBtnEl) {
+      helpBtnEl.removeEventListener('click', onHelpClick);
+      helpBtnEl = null;
+    }
+    if (ruleStartBtnEl) {
+      ruleStartBtnEl.removeEventListener('click', onStartRuleClick);
+      ruleStartBtnEl = null;
+    }
+    if (areaEl) {
+      areaEl.removeEventListener('pointerdown', onPointerDown);
+      areaEl.removeEventListener('pointermove', onPointerMove);
+      areaEl.removeEventListener('pointerup', onPointerUp);
+      areaEl.removeEventListener('pointercancel', onPointerUp);
+      areaEl = null;
+    }
+    comboPillEl = null;
+    treePillEl = null;
+    ruleBackdropEl = null;
+  }
+
+  YearEndGame.init({
+    title: '단웅이의 크리스마스',
+    howTo: '오너먼트를 최대 2개까지 들어 큰 트리에 장식하세요! 빠른 탭·스와이프로 옆돌기 점프!',
+
+    onStart: function (area) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      unbindEvents();
+      resetState(area);
+      bindEvents(area);
+      rafId = requestAnimationFrame(step);
+    },
+
+    onEnd: function () {
+      inputEnabled = false;
+      pointerActive = false;
+      ruleOpen = false;
+      unbindEvents();
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (bannerEl) {
+        bannerEl.classList.remove('visible');
+      }
+      if (endSummaryEl && endCountEl) {
+        endCountEl.textContent = '완성한 트리: ' + completedTrees + '개';
+        endSummaryEl.classList.add('visible');
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

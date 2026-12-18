@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>게임 이름</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+  /* ▼ 게임 스타일 — 자유롭게 바꾸세요. 단, 선택자는 모두 #game-area 로 시작 (엔진 화면을 건드리지 않게) */
+  #game-area { background: #fff8ec; }
+  #game-area #tap-target {
+    position: absolute; width: 90px; height: 90px; border-radius: 50%;
+    border: 0; font-size: 48px; background: #ffd166; box-shadow: 0 6px 0 #e0a800;
+  }
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ (아래는 "움직이는 버튼 터치하기" 예시) */
+
+(function () {
+  'use strict';
+  var state = null, frame = 0;
+  var goods = [['☕','회의비',35000],['👨‍🏫','전문가 자문비',400000],['📚','보고서 인쇄비',125000],['🎁','기념품비',75000],['🛠️','유지보수비',200000],['🤖','AI 구독료',44000],['🎤','워크숍 운영비',300000],['📢','홍보비',85000],['🖨️','복사비',1000],['✏️','사무용품비',3000],['📄','인쇄비',5000],['📦','배송비',7000]];
+  var events = [
+    ['예산팀','추가 예산 200,000원 배정!','plus',200000],
+    ['사업운영팀','증빙 누락! 직전 결의 반려','reject',35000],
+    ['디지털정보원','시스템 서버 다운! 복구 예산 100,000원 배정','plus',100000],
+    ['교수님의 긴급 전화','추가 예산 35,000원 배정!','plus',35000],
+    ['시스템 알림','환율 변동! 추가 예산 54,000원','price',54000],
+    ['예산팀','타 부서 미집행 예산 250,000원 배정!','plus',250000],
+    ['기념품 업체','기념품 단가 조정! 추가 예산 50,000원','gift',50000],
+    ['긴급 자체평가','보고서 추가 예산 250,000원!','print',250000],
+    ['📞 퇴근 직전 문의 전화!','문의 대응 예산 300,000원 추가!','plus',300000]
+  ];
+  var eventPrices=[[[0,45000]],[],[[4,250000]],[[0,35000],[7,65000]],[[5,54000]],[[1,450000]],[[3,50000]],[[2,250000]],[[6,230000],[7,85000]]];
+  var ranks=[[0,'🐣 예산 새내기',0],[1,'🐥 결의서 병아리',0],[2,'😎 집행 좀 하는 사람',0],[3,'🔥 예산 사냥꾼',50],[5,'⚡ 집행의 달인',100],[10,'👑 예산 끝판왕',300],[15,'💎 예산계의 전설',500]];
+  var rankColors=['#cbd5e1','#a7e8b4','#7dd3fc','#ffab70','#ffd166','#d8b4fe','#67e8e8'];
+  var rankCheers=['오늘도 칼퇴근을 꿈꾼다!','첫 집행 성공!','오~ 제법인데?','남은 예산은 내가 처리한다!','잔액 0원쯤이야!','예산팀도 인정한 실력!','예산팀에서 스카우트 제안!'];
+  var priceStages={3:[[0,45000]],5:[[3,60000],[7,95000]],10:[[1,350000],[4,180000],[5,64000]],15:[[0,55000],[2,175000],[6,275000],[7,75000]]};
+  function changePrice(i,value,now){
+    if(state.prices[i]===value)return;
+    state.priceFlash[i]=value-state.prices[i];state.priceDelta[i]=value-goods[i][2];state.prices[i]=value;state.priceUntil[i]=now+1000;
+  }
+  function won(n) { return n.toLocaleString('ko-KR')+'원'; }
+  function stop() {
+    cancelAnimationFrame(frame); frame=0;
+    if (!state) return;
+    state.root.removeEventListener('pointerdown',tap);
+    state.root.style.transform='';state.effect.textContent='';state.balance.classList.remove('budget-pop');
+    state.rankLabel.classList.remove('budget-levelup');state.rankLabel.textContent=ranks[state.rank][1];
+    state.root.querySelectorAll('button').forEach(function(b){b.disabled=true;});
+  }
+  function balance() { return state.budget-state.emergency-state.history.reduce(function(a,b){return a+b.cost;},0); }
+  function render(scoring) {
+    var s=state, b=balance();
+    s.balance.textContent=won(b);s.reaction.textContent=b<0?'😱 앗! 결의 취소가 필요해!':b===0?'🎉 칼퇴 승인!':b<=50000?'😆 퇴근이 눈앞이다!':b<=350000?'🤔 퇴근할 수 있겠는데?':'😵 오늘도 야근인가…'; s.balance.style.color=b<0?'#ff9292':b===0?'#67d7a1':'#ffe09a';
+    s.bar.style.width=Math.max(0,Math.min(100,(1-b/s.budget)*100))+'%';
+    s.undo.disabled=!s.history.length||b===0;
+    s.buttons.forEach(function(btn,i){btn.querySelector('small').textContent=won(s.prices[i]);btn.disabled=false;});
+    s.hint.textContent=b<0?'예산 초과! 직전 결의를 취소하세요!':b===0?'🎉 집행 완료!':'';
+    if(b!==0)s.zeroAt=null;
+    if(b===0&&!s.earned.has(s.next)){
+      s.earned.add(s.next);s.completed++;if(performance.now()-s.roundStart<=3000)s.fast=true;if(YearEndGame.timeLeft()<=10)s.feverWins++;if(s.next>0&&!s.failed){s.recovery++;s.bestRecovery=Math.max(s.bestRecovery,s.recovery);}else{s.recovery=0;}s.streak=s.failed?0:s.streak+1;s.bestStreak=Math.max(s.bestStreak,s.streak);
+      var extra=0;
+      while(s.rank+1<ranks.length && s.streak>=ranks[s.rank+1][0]) {
+        s.rank++;extra+=ranks[s.rank][2];
+        var stage=priceStages[ranks[s.rank][0]], now=performance.now();
+        s.levelUntil=now+1400;
+        if(stage){stage.forEach(function(pair){changePrice(pair[0],pair[1],now);});}
+        YearEndGame.beep({note:s.rank===6?'G6':'C6',to:s.rank===6?'C7':'G6',dur:s.rank===6?0.35:0.18});
+      }
+      if(s.streak>0)YearEndGame.beep({note:s.streak>=10?'G6':s.streak>=5?'E6':s.streak>=3?'D6':'C6',dur:0.09});s.awardUntil=performance.now()+500;s.lastAward=(100+extra)*(YearEndGame.timeLeft()<=10?2:1);s.bonus+=s.lastAward;
+    }
+    s.buttons.forEach(function(btn,i){btn.querySelector('small').textContent=won(s.prices[i]);});
+    s.combo.textContent=s.streak+' COMBO!';
+    s.rankLabel.textContent='Lv. '+(s.rank+1)+' · '+ranks[s.rank][1];
+    var nextRank=ranks[s.rank+1];
+    s.rankNext.textContent=nextRank?'LV.'+(s.rank+2)+'까지 '+Math.max(0,nextRank[0]-s.streak)+'회':'MAX LEVEL';
+    var base=ranks[s.rank][0];
+    var charge=nextRank?Math.max(0,Math.min(1,(s.streak-base)/(nextRank[0]-base))):1;
+    s.rankCells.forEach(function(cell,i){cell.style.width=(Math.max(0,Math.min(1,charge*5-i))*100)+'%';});
+    s.root.style.setProperty('--rank-color',rankColors[s.rank]);
+    s.root.dataset.rank=String(s.rank);
+    s.root.querySelectorAll('.budget-step').forEach(function(el,i){el.classList.toggle('budget-reached',i<=s.rank);});
+    if(b===0&&s.zeroAt===null)s.zeroAt=performance.now();
+    if(scoring) {
+      // Reward accurate balances throughout play, with greater weight late in the round.
+      var target=Math.max(0,1000-Math.ceil(Math.abs(b)/1000));
+      target=Math.max(0,target+s.bonus-s.penalty);
+      var delta=target-s.current;
+      if(delta) {YearEndGame.addScore(delta);s.current=YearEndGame.getScore();}
+    }
+  }
+  function message(who,msg,kind) {
+    var s=state, now=performance.now();
+    kind=kind||'normal';
+    if(kind==='normal' && now<s.noticeUntil)return;
+    s.notice.dataset.kind=kind;s.noticeWho.textContent=who;s.noticeMsg.textContent=msg;
+    s.noticeUntil=now+(kind==='start'?1800:kind==='event'?1200:kind==='error'?900:0);
+  }
+  function event(e,now) {
+    var s=state;
+    s.failed=false;s.roundStart=now;
+    if(e[2]==='reject'){if(s.history.length)s.history.pop();else s.budget+=e[3];}
+    else {s.budget+=e[3];}
+    var changes=[];eventPrices[events.indexOf(e)].forEach(function(pair){var i=pair[0], value=pair[1], before=s.prices[i];if(Math.floor((s.next-1)/events.length)%2===1)value=goods[i][2];if(before!==value){changePrice(i,value,now);changes.push(goods[i][1]+' '+(value>before?'▲':'▼')+won(value));}});
+    message(e[0],e[1]+(changes.length?' · '+changes.join(' / '):''),'event');s.shake=now+450;
+    YearEndGame.beep({note:'A5',to:'D4',dur:0.24,type:'triangle',vol:0.4});render(true);
+  }
+  function tap(e) {
+    if (!YearEndGame.isPlaying()) return;
+    var s=state, btn=e.target.closest('button');if(!btn||btn.disabled)return;
+    e.preventDefault();
+    if(balance()===0)return;
+    if(btn===s.undo){var old=s.history.pop();if(old)message('결의 취소',goods[old.i][1]+' 취소 완료');}
+    else {var i=Number(btn.dataset.item);if(!Number.isInteger(i)||!goods[i])return;s.history.push({i:i,cost:s.prices[i]});message('집행 완료',goods[i][1]+' '+won(s.prices[i]));if(balance()<0){s.penaltyUntil=performance.now()+500;s.penalty+=50;s.overruns++;s.failed=true;s.streak=0;s.recovery=0;message('🚨 예산 초과!','50점 감점 · 결의를 취소하세요!','error');s.shake=performance.now()+450;YearEndGame.beep({note:'A5',to:'D4',dur:0.24,type:'triangle',vol:0.4});}}
+    render(true);
+    if(balance()===0)message('🎉 잔액 0원','+'+s.lastAward+'점! 새 업무가 곧 도착합니다!','success');
+  }
+  function loop(now) {
+    if(!state||!YearEndGame.isPlaying()){frame=0;return;}
+    var s=state,t=YearEndGame.timeLeft();
+    if(t<=10){s.root.classList.toggle('budget-final',s.reduced||Math.floor(now/500)%2===0);if(!s.finalWarn){s.finalWarn=true;YearEndGame.beep({note:'C6',dur:0.15});}s.root.classList.add('budget-fever');s.deadline.textContent='🔥 FEVER ×2';}
+    if(balance()===0 && t>3 && s.zeroAt!==null && now-s.zeroAt>=500){
+      var nextEvent=events[s.next%events.length];
+      s.next++;s.zeroAt=null;
+      event(nextEvent,now);
+    }
+    s.rankLabel.classList.toggle('budget-levelup',now<s.levelUntil);
+    s.root.classList.toggle('budget-promoted',now<s.levelUntil);
+    s.root.querySelector('.budget-cheer').textContent=now<s.levelUntil?rankCheers[s.rank]:'';
+    s.rankLabel.textContent='Lv. '+(s.rank+1)+' · '+ranks[s.rank][1];
+    s.balance.classList.toggle('budget-pop',now<s.awardUntil);
+    s.combo.classList.toggle('budget-combopop',now<s.awardUntil);
+    s.buttons.forEach(function(btn,i){var active=now<(s.priceUntil[i]||0),d=s.priceDelta[i]||0;btn.classList.toggle('budget-up',active&&s.priceFlash[i]>0);btn.classList.toggle('budget-down',active&&s.priceFlash[i]<0);var label=btn.querySelector('.budget-delta');label.textContent=d?(d>0?'▲ ':'▼ ')+won(Math.abs(d)):'';label.style.color=d>0?'#b42328':'#126b3d';});
+    s.effect.textContent=now<s.penaltyUntil?'COMBO BREAK! -50점':now<s.levelUntil?'✨ LEVEL UP!':now<s.awardUntil?(s.streak?s.streak+' COMBO! ':'')+'+'+s.lastAward+'점':'';
+    var comboColor=s.streak>=15?'#67e8e8':s.streak>=10?'#d8a5ff':s.streak>=5?'#ffd166':s.streak>=3?'#ffb347':s.streak>=2?'#65c9ff':'#67e8a5';s.combo.style.color=comboColor;s.effect.style.color=now<s.penaltyUntil?'#ff9292':now<s.levelUntil?'#ffd166':comboColor;
+    if(s.shake>now&&!s.reduced)s.root.style.transform='translateX('+Math.sin(now/19)*4+'px)';
+    else if(s.root.style.transform)s.root.style.transform='';
+    if(s.shake&&s.shake<=now){s.shake=0;}
+    frame=requestAnimationFrame(loop);
+  }
+  YearEndGame.init({
+    title:'💸 예산이 또 남았다! 😱',
+    howTo:'오늘도 무사히 퇴근할 수 있을까? 쏟아지는 돌발 업무 속에서 60초 안에 예산 잔액을 0원으로 만들고 칼퇴하세요!',
+    onStart:function(area){
+      stop();area.innerHTML='';
+      var style=document.createElement('style');
+      style.textContent=`#game-area .budget-game{box-sizing:border-box;width:100%;height:100%;max-width:520px;margin:auto;padding:7px;display:flex;flex-direction:column;gap:5px;background:#142238;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:manipulation}
+#game-area .budget-head{text-align:center;background:#223a56;border-radius:12px;padding:5px 8px;position:relative;font-size:15px;font-weight:700;flex-shrink:0}
+#game-area .budget-balance{font-size:clamp(34px,11vw,48px);font-weight:950;line-height:1.12;font-variant-numeric:tabular-nums;transition:transform .12s}
+#game-area .budget-reaction{font-size:11px;line-height:14px;color:#e2e8f0;font-weight:700}
+#game-area .budget-pop{transform:scale(1.06)}
+#game-area .budget-effect{position:absolute;right:8px;top:4px;font-size:12px;font-weight:900;pointer-events:none;background:#142238;border-radius:5px;padding:1px 4px}
+#game-area .budget-track{height:5px;background:#40516b;border-radius:8px;overflow:hidden;margin-top:4px}
+#game-area .budget-fill{height:100%;background:#67d7a1;width:0}
+#game-area .budget-status{padding:1px 5px;flex-shrink:0}
+#game-area .budget-rankrow{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#game-area .budget-rank{font-size:clamp(16px,5vw,22px);font-weight:800;color:#e2e8f0;line-height:1.2}
+#game-area .budget-combo{font-size:clamp(14px,4.5vw,20px);font-weight:900;color:#ffb36b;white-space:nowrap}
+#game-area .budget-ranknext{font-size:11px;font-weight:800;color:var(--rank-color);line-height:1.2;text-align:right}
+#game-area .budget-hint:empty{display:none}
+#game-area .budget-ranktrack{box-sizing:border-box;height:20px;position:relative;background:#101b30;border:1.5px solid var(--rank-color);border-radius:7px;margin:3px 12px 0 3px;padding:3px;display:flex;gap:4px;flex-shrink:0}
+#game-area .budget-ranktrack::after{content:"";position:absolute;right:-8px;top:5px;width:5px;height:8px;border-radius:0 3px 3px 0;background:var(--rank-color)}
+#game-area .budget-cell{flex:1;min-width:0;background:#34445c;border-radius:3px;overflow:hidden;position:relative}
+#game-area .budget-cell i{display:block;height:100%;width:0;background:var(--rank-color);border-radius:3px;transition:width .25s ease,background .25s}
+#game-area .budget-promoted .budget-ranktrack{box-shadow:0 0 9px var(--rank-color);animation:budgetBatteryPop .35s ease 1}
+@keyframes budgetBatteryPop{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+#game-area .budget-rank{color:var(--rank-color,#cbd5e1);font-size:clamp(13px,4vw,19px)}
+#game-area .budget-steps{display:flex;justify-content:space-between;gap:4px;margin-top:3px}
+#game-area .budget-step{font-size:10px;line-height:15px;text-align:center;flex:1;border-radius:4px;background:#354862;color:#b6c2d1}
+#game-area .budget-step.budget-reached{background:var(--rank-color);color:#17263e;font-weight:900}
+#game-area .budget-cheer{height:14px;font-size:11px;line-height:14px;text-align:center;color:var(--rank-color);font-weight:800;white-space:nowrap}
+#game-area .budget-promoted .budget-status{box-shadow:inset 0 0 0 2px var(--rank-color);border-radius:8px}
+#game-area [data-rank="6"] .budget-status{border-radius:8px;border:2px solid transparent;background:linear-gradient(#233650,#233650) padding-box,linear-gradient(100deg,#ff9292,#ffd166,#67e8a5,#7dd3fc,#d8b4fe) border-box}
+#game-area [data-rank="6"] .budget-cell:nth-child(1) i{background:#f9a8d4}
+#game-area [data-rank="6"] .budget-cell:nth-child(2) i{background:#fdba74}
+#game-area [data-rank="6"] .budget-cell:nth-child(3) i{background:#fde047}
+#game-area [data-rank="6"] .budget-cell:nth-child(4) i{background:#86efac}
+#game-area [data-rank="6"] .budget-cell:nth-child(5) i{background:#93c5fd}
+#game-area .budget-levelup{color:#fff4b0;text-shadow:0 0 10px #ffd166}
+#game-area .budget-final{box-shadow:inset 0 0 0 3px #ff5252}
+#game-area .budget-deadline{font-size:15px;font-weight:900;color:#ffd166;text-align:center;line-height:1.2}
+#game-area .budget-deadline:empty{display:none}
+#game-area .budget-notice{box-sizing:border-box;height:76px;display:flex;flex-direction:column;justify-content:center;padding:4px 8px;background:#354862;border-radius:8px;font-size:13px;font-weight:700;line-height:1.2;flex-shrink:0}
+#game-area .budget-who{font-size:12px;color:#ffd5da}
+#game-area .budget-msg{color:#e2e8f0;font-size:14px;overflow-wrap:anywhere}
+#game-area .budget-notice[data-kind="start"]{background:#234c40;text-align:center;box-shadow:inset 0 0 0 2px #67e8a5}
+#game-area .budget-notice[data-kind="start"] .budget-who{color:#67e8a5;font-size:16px}
+#game-area .budget-notice[data-kind="start"] .budget-msg{color:#fff;font-size:clamp(18px,6vw,24px);font-weight:900}
+#game-area .budget-notice[data-kind="event"]{background:#754324}
+#game-area .budget-notice[data-kind="event"] .budget-who{color:#ffdbad;font-size:15px}
+#game-area .budget-notice[data-kind="event"] .budget-msg{color:#fff4d1;font-size:clamp(15px,4.7vw,19px);font-weight:900}
+#game-area .budget-notice[data-kind="error"]{background:#762e42}
+#game-area .budget-notice[data-kind="error"] .budget-msg{color:#fff;font-size:17px;font-weight:900}
+#game-area .budget-notice[data-kind="success"]{background:#234c40}
+#game-area .budget-notice[data-kind="success"] .budget-msg{color:#a6f4c6;font-size:16px;font-weight:900}
+#game-area .budget-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:5px;flex:1;min-height:0}
+#game-area .budget-item{border:1px solid #65748b;border-radius:9px;background:#f4f7fc;color:#192b43;font-size:clamp(10px,3vw,13px);font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;touch-action:manipulation;min-width:0;min-height:0;box-shadow:inset 0 -3px 0 #c6d0df;line-height:1.1}
+#game-area .budget-emoji{font-size:clamp(14px,4.5vw,21px);line-height:1}
+#game-area .budget-item small{font-size:clamp(13px,4vw,19px);font-weight:900;color:#192b43;white-space:nowrap}
+#game-area .budget-combopop{color:#ffe082;text-shadow:0 0 8px #ffb36b;transform:scale(1.3);transform-origin:right center}
+#game-area .budget-item.budget-up{background:#fff0e8;border-color:#d13438}
+#game-area .budget-item.budget-down{background:#e8f7ee;border-color:#16834a}
+#game-area .budget-delta{font-size:10px;font-weight:900;line-height:1;white-space:nowrap}
+#game-area .budget-up .budget-delta{color:#b42328}
+#game-area .budget-down .budget-delta{color:#126b3d}
+#game-area .budget-delta{min-height:10px}
+#game-area .budget-delta:empty{visibility:hidden}
+#game-area .budget-summary{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center;padding:10px}
+#game-area .budget-awards{display:flex;flex-wrap:wrap;justify-content:center;gap:5px} #game-area .budget-awards span{background:#354862;border-radius:12px;padding:4px 8px;font-size:12px;color:#ffe082} #game-area .budget-summary{justify-content:safe center}
+#game-area .budget-summary-title{font-size:clamp(20px,6vw,30px);color:#ffd166;font-weight:900}
+#game-area .budget-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#game-area .budget-stat{background:#253b58;border-radius:10px;padding:10px 4px;font-size:13px}
+#game-area .budget-stat strong{display:block;font-size:clamp(16px,5vw,24px);color:#ffe082;margin-top:4px}
+#game-area .budget-item:active{background:#ffdf91;transform:translateY(2px);box-shadow:none}
+#game-area .budget-undo{min-height:40px;border:0;border-radius:9px;background:#ffd166;color:#192b43;font-weight:800;font-size:15px;touch-action:manipulation;flex-shrink:0}
+#game-area .budget-undo:disabled{opacity:.5}
+#game-area .budget-hint{font-size:11px;text-align:center;color:#cbd5e1;line-height:1.1;flex-shrink:0}
+#game-area .budget-headline{display:flex;justify-content:center;align-items:center;gap:6px;line-height:16px;font-size:12px}
+#game-area .budget-deadline{font-size:11px;white-space:nowrap;line-height:16px;color:#ffd166}
+#game-area .budget-effect{top:auto;bottom:4px;right:5px;font-size:10px}
+#game-area .budget-game.budget-compact{gap:3px;padding:4px}
+#game-area .budget-compact .budget-head{padding:2px 4px}
+#game-area .budget-compact .budget-balance{font-size:30px;line-height:1.05}
+#game-area .budget-compact .budget-reaction{font-size:10px;line-height:12px}
+#game-area .budget-compact .budget-track{height:3px;margin-top:1px}
+#game-area .budget-compact .budget-status{padding:0 3px}
+#game-area .budget-compact .budget-rank{font-size:12px}
+#game-area .budget-compact .budget-combo{font-size:13px}
+#game-area .budget-compact .budget-ranknext{font-size:10px;line-height:11px}
+#game-area .budget-compact .budget-steps{margin-top:1px}
+#game-area .budget-compact .budget-step{line-height:11px;font-size:9px}
+#game-area .budget-compact .budget-cheer{height:11px;line-height:11px;font-size:10px}
+#game-area .budget-compact .budget-notice{height:45px;padding:2px 5px;line-height:1.1}
+#game-area .budget-compact .budget-notice .budget-who{font-size:11px}
+#game-area .budget-compact .budget-notice .budget-msg{font-size:12px}
+#game-area .budget-compact .budget-grid{gap:3px}
+#game-area .budget-compact .budget-item{padding:1px;gap:0;font-size:10px;line-height:1.05}
+#game-area .budget-compact .budget-emoji{font-size:12px}
+#game-area .budget-compact .budget-item small{font-size:14px}
+#game-area .budget-compact .budget-delta{font-size:10px;min-height:10px}
+#game-area .budget-compact .budget-undo{min-height:32px;font-size:13px}
+#game-area .budget-compact .budget-hint{display:none}
+#game-area .budget-game.budget-tiny .budget-emoji{display:none}
+#game-area .budget-tiny .budget-item{gap:1px}
+@media (prefers-reduced-motion:reduce){#game-area .budget-balance{transition:none}#game-area .budget-pop{transform:none}#game-area .budget-cell i{transition:none}#game-area .budget-promoted .budget-ranktrack{animation:none}}`;
+      area.appendChild(style);
+      var root=document.createElement('div');root.className='budget-game';root.style.height=area.clientHeight+'px';root.classList.toggle('budget-compact',area.clientHeight<600||area.clientWidth<380);root.classList.toggle('budget-tiny',area.clientHeight<490);
+      root.innerHTML='<div class="budget-head"><div class="budget-headline"><span>💸 남은 사업예산</span><span class="budget-deadline"></span></div><div class="budget-effect"></div><div class="budget-balance"></div><div class="budget-reaction"></div><div class="budget-track"><div class="budget-fill"></div></div></div><div class="budget-status"><div class="budget-rankrow"><div class="budget-rank"></div><div class="budget-combo"></div></div><div class="budget-ranknext"></div><div class="budget-ranktrack"><span class="budget-cell"><i></i></span><span class="budget-cell"><i></i></span><span class="budget-cell"><i></i></span><span class="budget-cell"><i></i></span><span class="budget-cell"><i></i></span></div><div class="budget-steps"><span class="budget-step">1</span><span class="budget-step">2</span><span class="budget-step">3</span><span class="budget-step">4</span><span class="budget-step">5</span><span class="budget-step">6</span><span class="budget-step">7</span></div><div class="budget-cheer"></div></div><div class="budget-notice"><div class="budget-who"></div><div class="budget-msg"></div></div><div class="budget-grid"></div><button class="budget-undo" type="button">↩ 직전 결의 취소</button><div class="budget-hint"></div>';
+      area.appendChild(root);
+      var grid=root.querySelector('.budget-grid'),buttons=[];
+      goods.forEach(function(g,i){var b=document.createElement('button');b.type='button';b.className='budget-item';b.dataset.item=i;b.innerHTML='<span class="budget-emoji">'+g[0]+'</span><span>'+g[1]+'</span><small></small><span class="budget-delta"></span>';grid.appendChild(b);buttons.push(b);});
+      state={root:root,reaction:root.querySelector('.budget-reaction'),roundStart:performance.now(),fast:false,feverWins:0,recovery:0,bestRecovery:0,balance:root.querySelector('.budget-balance'),bar:root.querySelector('.budget-fill'),notice:root.querySelector('.budget-notice'),noticeWho:root.querySelector('.budget-who'),noticeMsg:root.querySelector('.budget-msg'),effect:root.querySelector('.budget-effect'),noticeUntil:0,awardUntil:0,penaltyUntil:0,undo:root.querySelector('.budget-undo'),buttons:buttons,budget:1000000,emergency:0,history:[],prices:goods.map(function(g){return g[2];}),hint:root.querySelector('.budget-hint'),combo:root.querySelector('.budget-combo'),deadline:root.querySelector('.budget-deadline'),rankLabel:root.querySelector('.budget-rank'),rankNext:root.querySelector('.budget-ranknext'),rankCells:root.querySelectorAll('.budget-cell i'),rank:0,priceUntil:{},priceDelta:{},priceFlash:{},levelUntil:0,completed:0,bestStreak:0,overruns:0,streak:0,failed:false,lastAward:0,finalWarn:false,bonus:0,penalty:0,earned:new Set(),zeroAt:null,current:0,next:0,shake:0,reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches};
+      root.addEventListener('pointerdown',tap);message('🎉 사업 시작!','사업예산 100만원 배정!','start');render(false);frame=requestAnimationFrame(loop);
+    },
+    onEnd:function(){stop();if(state){var s=state,n=s.completed,label=n<3?'😭 오늘도 야근 확정':n<6?'🥲 퇴근은 다음 기회에':n<10?'😎 칼퇴근 성공':n<15?'🏆 교육혁신원 집행왕':'👑 예산팀에서 스카우트 제안';var awards=[];if(!s.overruns&&n>=5)awards.push('🧮 인간 계산기');if(s.fast)awards.push('⚡ 빛의 속도');if(s.bestRecovery>=3)awards.push('🛡️ 위기관리 전문가');if(s.feverWins>=3)awards.push('🔥 막판 뒤집기');if(!s.overruns&&n>0)awards.push('🕊️ 야근 청정구역');if(s.bestStreak>=15)awards.push('💎 살아있는 엑셀');s.root.classList.remove('budget-final');s.root.innerHTML='<div class="budget-summary"><div class="budget-summary-title">'+label+'</div><div>오늘의 업무 평가 · 나의 집행 성과</div><div class="budget-summary-grid"><div class="budget-stat">0원 달성<strong>'+n+'회</strong></div><div class="budget-stat">최고 콤보<strong>'+s.bestStreak+'회</strong></div><div class="budget-stat">최고 등급<strong>'+ranks[s.rank][1]+'</strong></div><div class="budget-stat">예산 초과<strong>'+s.overruns+'회</strong></div></div><div>최종 잔액 '+won(balance())+'</div><div>'+(n>=6?'🎉 칼퇴근 승인 완료!':'내일도 집행 도전!')+'</div>'+(awards.length?'<div>획득한 특별 칭호</div><div class="budget-awards">'+awards.map(function(a){return '<span>'+a+'</span>';}).join('')+'</div>':'')+'</div>';}}
+  });
+})();
+
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>

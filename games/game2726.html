@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>원장님 몰래 초밥 먹기</title>
+
+<!-- ======================================================================
+     ▼ 공통 엔진 (이 줄은 절대 지우거나 바꾸지 마세요)
+       로그인 · 대기실 · 카운트다운 · 60초 타이머 · 자동 종료 · 점수 전송 · 랭킹을
+       엔진이 모두 처리합니다. 제작자는 "게임 코드"만 만들면 됩니다.
+     ====================================================================== -->
+<script src="https://somsombus.github.io/edu-yearend/common/ye.js"></script>
+
+<style>
+#game-area {background:#f7e9cb;}
+#game-area .sushi-game {position:absolute;inset:0;box-sizing:border-box;padding:clamp(6px,2.5vw,16px);display:grid;grid-template-rows:minmax(76px,1.15fr) auto minmax(106px,1.65fr) auto auto;gap:7px;max-width:600px;margin:auto;font-family:system-ui,sans-serif;color:#322820;touch-action:manipulation;overflow:hidden;user-select:none;}
+#game-area .scene {position:relative;min-height:0;background:#c9d6bf;border:3px solid #493f35;border-radius:12px;overflow:hidden;}
+#game-area .scene canvas {display:block;width:100%;height:100%;image-rendering:pixelated;object-fit:contain;}
+#game-area .speech {position:absolute;left:8px;top:6px;padding:4px 8px;border:2px solid #493f35;border-radius:7px;background:#fffdf2;font-size:clamp(10px,3vw,15px);font-weight:900;max-width:57%;}
+#game-area .phase {display:flex;align-items:center;justify-content:center;min-height:32px;padding:4px 8px;border:2px solid #2f6448;border-radius:9px;background:#d6ecd0;color:#205b35;text-align:center;font-size:clamp(13px,3.8vw,19px);font-weight:900;}
+#game-area .phase[data-phase="warn"] {background:#ffe3a4;border-color:#aa6e1c;color:#815009;}
+#game-area .phase[data-phase="look"] {background:#ffdad4;border-color:#b94238;color:#9e2921;}
+#game-area .bento {min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;padding:8px;background:#573b2d;border:3px solid #38291e;border-radius:13px;}
+#game-area .tile {appearance:none;position:relative;min-width:0;min-height:0;border:0;border-radius:9px;background:#fff6df;box-shadow:inset 0 -3px #dbbf94;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;gap:0;color:#463328;font:800 clamp(10px,3vw,14px) system-ui,sans-serif;touch-action:none;cursor:pointer;}
+#game-area .tile[data-kind="gold"] {background:#ffe18a;box-shadow:inset 0 -3px #c09430;}
+#game-area .tile[data-kind="empty"] {background:#74564a;box-shadow:none;color:#e8d7ad;cursor:default;}
+#game-area .tile canvas {width:100%;height:68%;max-width:106px;max-height:80px;min-height:0;object-fit:contain;image-rendering:pixelated;pointer-events:none;}
+#game-area .tile span {line-height:1.1;pointer-events:none;}
+#game-area .tools {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;}
+#game-area .water {appearance:none;border:2px solid #315b71;background:#bfe3f2;border-radius:9px;color:#24495e;font:900 clamp(12px,3.7vw,17px) system-ui,sans-serif;min-height:46px;padding:4px;touch-action:none;}
+#game-area .water[data-hot="true"] {background:#247aa6;color:white;border-color:#184a68;}
+#game-area .combo {display:flex;align-items:center;justify-content:center;border:2px solid #ae874b;background:#fff7db;border-radius:9px;font-size:clamp(12px,3.6vw,17px);font-weight:900;}
+#game-area .feedback {text-align:center;min-height:26px;display:flex;align-items:center;justify-content:center;background:#fff3d7;border-radius:8px;padding:3px 5px;font-size:clamp(11px,3.4vw,15px);font-weight:800;line-height:1.2;}
+#game-area .feedback[data-tone="bad"] {color:#a52820;background:#fbd3cb;}
+#game-area .feedback[data-tone="good"] {color:#236440;background:#e2efce;}
+#game-area .feedback[data-tone="gold"] {color:#825300;background:#ffe6a3;}
+</style>
+</head>
+<body>
+
+<!-- ▼ 게임 화면: 게임은 반드시 이 div 안에만 그리세요 -->
+<div id="game-area"></div>
+
+<script>
+/* =========================================================================
+   [제작자 안내]
+   ★ 파일 이름 = game + 사무실 내선번호 4자리   예) 내선 1234 → game1234.html
+     (엔진이 파일 이름으로 게임을 구분합니다. 2개 이상 만들면 game1234_2.html)
+
+   1) 이 파일을 AI(ChatGPT·Claude·Gemini 등)에 첨부하고 아래처럼 요청하세요.
+
+      "첨부한 HTML 템플릿으로 ○○ 게임을 만들어줘.
+       - <script src=".../ye.js"> 줄과 YearEndGame.init({...}) 구조는 그대로 둬
+       - 게임은 #game-area 안에만 그려줘
+       - CSS는 모든 선택자를 #game-area 로 시작해 (body, *, button 같은 페이지 전체 스타일 금지)
+       - 점수가 오를 때 YearEndGame.addScore(점수) 를 호출해 (높을수록 좋은 점수)
+       - onStart(area)는 여러 번 호출되니까 매번 화면과 게임 상태를 처음으로 초기화하고 시작해
+       - onEnd()에서 모든 타이머·애니메이션·터치 입력을 멈춰
+       - 시간 제한·종료·점수 표시·랭킹은 엔진이 하니까 만들지 마
+       - 스마트폰 세로 화면에서 터치로 조작
+       - 이미지 파일, 외부 라이브러리 없이 이모지나 도형으로 그려
+       - 소리는 엔진이 관리해. 기본 효과음은 엔진이 자동으로 내니까 따로 만들지 마.
+         게임만의 소리가 필요하면 YearEndGame.beep({ note: 'C6', dur: 0.1 })로만 내고,
+         소리 파일·배경음악이나 직접 만든 소리 코드(Web Audio API, Audio 객체, audio 태그)는 쓰지 마
+       - 움직임은 requestAnimationFrame 하나로, 화면의 물체는 50개 이하로 가볍게
+       - alert, confirm, 페이지 이동, 서버 통신(fetch)은 쓰지 마"
+
+      ※ 참가자 성명과 점수는 60초가 끝나면 엔진이 자동으로 서버에 보냅니다.
+        게임 코드에서 이름을 묻거나 점수를 직접 보내지 마세요.
+
+   2) game내선번호.html 로 저장한 뒤 더블클릭하면 "연습 모드"로 바로 해볼 수 있어요.
+      (인터넷 연결 필요 · 점수는 저장되지 않음)
+
+   [엔진이 제공하는 기능]
+     YearEndGame.addScore(n)  점수 n점 추가 (플레이 중에만 반영)
+     YearEndGame.setScore(n)  점수를 n점으로 지정
+     YearEndGame.getScore()   현재 점수
+     YearEndGame.isPlaying()  플레이 중이면 true
+     YearEndGame.timeLeft()   남은 시간(초)
+     YearEndGame.sound(이름)  엔진 효과음: 'good' 'bad' 'chime' 'tick' 'open'
+     YearEndGame.beep({ note: 'C6', dur: 0.1 })  게임만의 소리 (옵션은 개발 규칙 7-1)
+     ※ 소리는 엔진이 한곳에서 관리합니다. 소리 파일이나 직접 만든 소리 코드는 쓰지 마세요.
+       카운트다운·시작·점수 오를 때·감점·마지막 10초·종료 소리는 엔진이 자동으로 냅니다.
+       점수 소리를 직접 만들려면 init에 autoSound: false 를 넣고 beep을 부르세요.
+   ========================================================================= */
+
+/* ▼▼▼ 여기부터 게임 코드 ▼▼▼ */
+(function () {
+  'use strict';
+  let game = null, frame = 0;
+  const names = ['연어','참치','새우','계란','광어'];
+  const colors = ['#ef8c69','#ba4951','#f3aa8f','#e9bc4d','#d9bfa9'];
+  const schedule = [];
+  // Fixed, shared schedule: everyone sees the same gaze changes and sushi trays.
+  let seed = 2726;
+  function random() { seed = (Math.imul(seed,1664525)+1013904223) >>> 0; return seed / 4294967296; }
+  let at = 0;
+  while (at < 62000) {
+    const level = at < 20000 ? 0 : at < 40000 ? 1 : 2;
+    const safe = [2800,2200,1750][level] + Math.floor(random()*1250);
+    const watch = [1050,1200,1300][level] + Math.floor(random()*650);
+    schedule.push({start:at, warning:at+safe, watching:at+safe+650, end:at+safe+650+watch});
+    at += safe+650+watch;
+  }
+  function elapsed() {return Math.max(0,60000-YearEndGame.timeLeft()*1000);}
+  function gaze(t) {
+    const s = schedule.find(x=>t < x.end) || schedule[schedule.length-1];
+    return t < s.warning ? 'safe' : t < s.watching ? 'warn' : 'look';
+  }
+  function level(t) { return t<20000?0:t<40000?1:2; }
+  function wave(t) {
+    return t<20000 ? Math.floor(t/2500) : t<40000 ? 8+Math.floor((t-20000)/2000) : 18+Math.floor((t-40000)/1500);
+  }
+  function tray(n) {
+    let x = (2726+Math.imul(n+1,2654435761))>>>0;
+    function rnd(){x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;}
+    const a=Array.from({length:6},()=>({kind:'normal',type:Math.floor(rnd()*5)}));
+    const order=[0,1,2,3,4,5];
+    for(let i=5;i>0;i--){const j=Math.floor(rnd()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    a[order[0]].kind='trap';
+    if(n>=18 || (n>=8&&n%2===0)) a[order[1]].kind='trap';
+    if(n%3===1 || n%5===0) a[order[5]].kind='gold';
+    return a;
+  }
+  function rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
+  function poly(c,p,color){c.fillStyle=color;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
+  function sushi(canvas,item){
+    const c=canvas.getContext('2d');c.clearRect(0,0,80,48);
+    if(!item)return;
+    rect(c,10,37,60,6,'#d8bb94');
+    poly(c,[[7,20],[13,15],[65,15],[74,23],[74,36],[66,40],[14,40],[7,33]],'#e0d3b7');
+    rect(c,12,23,57,13,'#fffdf3');rect(c,16,35,48,3,'#f4e6cc');
+    for(let j=0;j<8;j++)rect(c,15+(j%4)*13,27+Math.floor(j/4)*6,5,2,'#e8deca');
+    if(item.kind==='trap'){poly(c,[[12,24],[19,18],[30,23],[39,18],[50,23],[60,18],[69,23],[69,29],[12,29]],'#3c9b3c');}
+    const col=item.kind==='gold'?'#e8ad29':colors[item.type];
+    poly(c,[[5,13],[12,7],[27,4],[62,8],[73,13],[75,23],[65,26],[19,22],[5,23]],col);
+    for(let j=0;j<4;j++)poly(c,[[20+j*13,7],[24+j*13,8],[15+j*13,22],[11+j*13,21]],item.kind==='gold'?'#fff3ae':'#ffe3cf');
+    if(item.type===3&&item.kind==='normal')rect(c,34,6,13,20,'#35493c');
+    if(item.kind==='gold'){rect(c,67,1,3,11,'#fff');rect(c,63,5,11,3,'#fff');}
+    if(item.kind==='trap'){rect(c,10,25,58,4,'#4caa36');rect(c,17,29,5,4,'#4caa36');rect(c,53,29,6,4,'#4caa36');}
+  }
+  function scene(g,phase,hot){
+    const c=g.scene.getContext('2d');
+    rect(c,0,0,320,120,'#c9d6bf');
+    rect(c,0,83,320,37,'#c69a72');rect(c,0,83,320,4,'#8b634c');
+    rect(c,16,12,86,52,'#697a69');rect(c,20,16,78,44,'#f2f0d9');
+    rect(c,28,22,55,5,'#9db49b');rect(c,28,34,61,4,'#bbc7b0');rect(c,28,43,42,4,'#bbc7b0');
+    rect(c,250,9,54,56,'#839c9f');rect(c,254,13,46,48,'#d4e6e2');rect(c,276,13,3,48,'#839c9f');rect(c,254,36,46,3,'#839c9f');
+    const skin='#e9b58a';
+    // An original fictional woman director, not a portrait of a real person.
+    poly(c,[[112,84],[119,64],[137,57],[180,57],[199,66],[207,84]],'#554b70');
+    poly(c,[[143,57],[159,76],[174,57]],'#fff4db');
+    rect(c,151,51,17,11,skin);
+    if(phase==='safe'){
+      // Side-facing, shoulder-length bob.
+      poly(c,[[131,29],[130,16],[142,8],[174,8],[188,20],[191,43],[186,63],[173,66],[166,52],[139,49]],'#43352e');
+      poly(c,[[141,17],[171,15],[183,26],[181,48],[168,57],[139,52],[130,43],[125,34],[134,29]],skin);
+      poly(c,[[130,28],[132,15],[144,8],[171,8],[185,18],[184,43],[175,55],[171,32],[169,19],[149,21],[141,30]],'#43352e');
+      rect(c,134,35,4,4,'#352d26');rect(c,129,46,8,2,'#9d4e55');
+      rect(c,169,46,4,4,'#fff3d3');
+      poly(c,[[108,85],[159,83],[176,102],[104,102]],'#f6f2df');
+      rect(c,119,90,32,2,'#a9aba1');rect(c,116,95,37,2,'#a9aba1');
+    } else {
+      // Front-facing bob, drawn as the same character turning toward the player.
+      poly(c,[[128,18],[142,7],[175,7],[189,18],[192,45],[194,60],[181,65],[137,65],[124,60],[127,45]],'#43352e');
+      poly(c,[[139,19],[177,19],[187,30],[184,48],[173,57],[145,57],[134,48],[131,30]],skin);
+      poly(c,[[131,32],[131,18],[144,9],[174,9],[187,18],[187,35],[179,28],[169,19],[153,23],[140,30],[134,44],[130,58],[124,59]],'#43352e');
+      rect(c,136,47,4,4,'#fff3d3');rect(c,180,47,4,4,'#fff3d3');
+      rect(c,143,35,5,5,'#302a25');rect(c,171,35,5,5,'#302a25');
+      if(phase==='look'){rect(c,141,29,9,3,'#43352e');rect(c,169,29,9,3,'#43352e');rect(c,154,48,12,3,'#9d4e55');}
+      else {rect(c,155,46,10,5,'#9d4e55');}
+      rect(c,197,17,5,15,'#b8342b');rect(c,197,35,5,5,'#b8342b');
+    }
+    // Player at the near corner: reddens dramatically after wasabi.
+    const face=hot?'#f07765':'#edba91';
+    poly(c,[[10,120],[13,102],[28,94],[59,94],[76,104],[79,120]],'#586e70');
+    rect(c,25,83,39,24,face);rect(c,21,78,47,12,'#564137');rect(c,26,74,35,6,'#564137');
+    rect(c,32,92,4,4,'#322a26');rect(c,53,92,4,4,'#322a26');
+    if(hot){rect(c,29,97,6,6,'#9ad9ef');rect(c,55,97,6,6,'#9ad9ef');rect(c,39,99,10,7,'#87372e');}
+    else {rect(c,39,100,9,3,'#a5664d');}
+    rect(c,273,87,21,24,'#e9f7f7');rect(c,275,97,17,12,'#9fdaeb');rect(c,273,87,21,3,'#638f9e');
+  }
+  function feedback(g,msg,tone){g.feedback.textContent=msg;g.feedback.dataset.tone=tone||'';}
+  function combo(g){g.combo.textContent='연속 '+g.streak+'개';}
+  function caught(g,t,msg){
+    g.streak=0;combo(g);g.hotUntil=0;g.lockUntil=t+850;
+    YearEndGame.addScore(-20);
+    feedback(g,msg||'들켰다! “회의에 집중하세요!” −20','bad');
+  }
+  function draw(g,t){
+    const phase=gaze(t), hot=g.hotUntil>0;
+    if(g.wave!==wave(t)){
+      g.wave=wave(t);g.items=tray(g.wave);
+      g.tiles.forEach((b,i)=>{const item=g.items[i];b.dataset.kind=item.kind;b.disabled=false;
+        b.querySelector('span').textContent=item.kind==='gold'?'★ 황금 초밥':names[item.type];
+        b.setAttribute('aria-label',item.kind==='trap'?'와사비가 보이는 '+names[item.type]:'초밥 '+b.querySelector('span').textContent);
+        sushi(b.querySelector('canvas'),item);
+      });
+    }
+    if(g.hotUntil && (phase==='look'||t>=g.hotUntil)){caught(g,t,'와사비 때문에 들켰다! 추가 −20점');}
+    const hotNow=g.hotUntil>0;
+    if(g.phase!==phase || g.wasHot!==hotNow){
+      g.phase=phase;g.wasHot=hotNow;
+      g.phaseBar.dataset.phase=phase;
+      g.phaseBar.textContent=phase==='safe'?'● 지금이다! 초밥 먹기':phase==='warn'?'▲ 고개 돌린다! 손 멈춰!':'■ 원장님이 보고 있어요!';
+      g.speech.textContent=phase==='safe'?'“다음 안건을 보겠습니다…”':phase==='warn'?'“잠깐…”':'“다들 잘 듣고 계시죠?”';
+      g.water.dataset.hot=String(hotNow);
+      g.water.textContent=hotNow?'💧 지금 물 마시기!':'💧 물 마시기';
+      scene(g,phase,hotNow);
+    }
+  }
+  function stop(){
+    cancelAnimationFrame(frame);frame=0;
+    if(game){game.root.removeEventListener('pointerdown',game.handler);game.root.querySelectorAll('button').forEach(b=>b.disabled=true);game=null;}
+  }
+  YearEndGame.init({
+    title:'원장님 몰래 초밥 먹기',
+    howTo:'원장님이 안 볼 때 초밥을 터치! 보통 +10, 황금 +30, 5연속 +30. 와사비 −15: 빨리 물 마시기! 들키면 −20.',
+    onStart:function(area){
+      stop();area.innerHTML='';
+      const root=document.createElement('div');root.className='sushi-game';
+      root.innerHTML='<div class="scene"><canvas width="320" height="120"></canvas><div class="speech"></div></div><div class="phase"></div><div class="bento"></div><div class="tools"><button type="button" class="water">💧 물 마시기</button><div class="combo">연속 0개</div></div><div class="feedback">초록 와사비는 피하고, 황금 초밥은 놓치지 마세요!</div>';
+      area.appendChild(root);
+      const g={root,scene:root.querySelector('.scene canvas'),speech:root.querySelector('.speech'),phaseBar:root.querySelector('.phase'),water:root.querySelector('.water'),combo:root.querySelector('.combo'),feedback:root.querySelector('.feedback'),tiles:[],items:[],wave:-1,phase:null,wasHot:false,hotUntil:0,lockUntil:0,nextTap:0,streak:0};
+      const bento=root.querySelector('.bento');
+      for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.className='tile';b.dataset.index=i;b.innerHTML='<canvas width="80" height="48"></canvas><span></span>';bento.appendChild(b);g.tiles.push(b);}
+      g.handler=function(e){
+        if(!YearEndGame.isPlaying()) return;
+        if(!e.isPrimary||e.button!==0||game!==g)return;
+        const button=e.target.closest('button');if(!button||button.disabled)return;
+        e.preventDefault();
+        const t=elapsed(); draw(g,t);
+        if(t>=60000 || t<g.nextTap || t<g.lockUntil)return;
+        if(button===g.water){
+          if(!g.hotUntil){feedback(g,'아직은 괜찮아요. 와사비를 조심하세요!');return;}
+          g.hotUntil=0;g.nextTap=t+180;feedback(g,'휴! 물 마시기 성공. 들키지 않았어요!','good');draw(g,t);return;
+        }
+        const i=Number(button.dataset.index),item=g.items[i];
+        if(!item||g.hotUntil)return;
+        const phase=gaze(t);
+        if(phase==='look'){caught(g,t);return;}
+        if(phase==='warn'){feedback(g,'위험! 고개를 돌리는 중이에요.','bad');return;}
+        g.nextTap=t+160;g.items[i]=null;button.dataset.kind='empty';button.disabled=true;button.querySelector('span').textContent='냠!';sushi(button.querySelector('canvas'),null);
+        if(item.kind==='trap'){
+          g.streak=0;combo(g);YearEndGame.addScore(-15);g.hotUntil=t+1600;feedback(g,'앗 매워! 1.6초 안에 물 마시기! −15','bad');
+          YearEndGame.beep({note:'A5',to:'A3',dur:0.25,type:'triangle',vol:0.35});draw(g,t);return;
+        }
+        g.streak++;combo(g);const bonus=g.streak%5===0;const points=(item.kind==='gold'?30:10)+(bonus?30:0);
+        YearEndGame.addScore(points);
+        feedback(g,bonus?'🔥 5연속 성공! +'+points+'점':item.kind==='gold'?'★ 황금 초밥! +30점':'맛있다! +10점',bonus||item.kind==='gold'?'gold':'good');
+        if(bonus)YearEndGame.beep([{note:'C5',dur:0.08},{note:'E5',at:0.08,dur:0.08},{note:'G5',at:0.16,dur:0.12}]);
+      };
+      game=g;root.addEventListener('pointerdown',g.handler);draw(g,elapsed());
+      function tick(){if(game!==g||!YearEndGame.isPlaying())return;draw(g,elapsed());frame=requestAnimationFrame(tick);}
+      frame=requestAnimationFrame(tick);
+    },
+    onEnd:function(){if(game)feedback(game,'회의 종료! 모두 수고하셨습니다.');stop();}
+  });
+})();
+/* ▲▲▲ 게임 코드 끝 ▲▲▲ */
+</script>
+</body>
+</html>
