@@ -15,9 +15,8 @@
 <style>
   /* 숫자 스피드 챌린지 전용 스타일 — 모든 선택자는 #game-area 로 시작 */
   #game-area {
-    position: relative;
+    /* 위치·높이는 엔진이 정함 (position · min-height를 넣으면 화면 아래가 잘림) */
     overflow: hidden;
-    min-height: 100%;
     padding: 18px 14px 22px;
     display: flex;
     flex-direction: column;
@@ -482,7 +481,23 @@ function makeNumberBoard(area) {
   });
 
   updateProgress();
+  fitBoard();
 }
+
+/* 화면이 낮은 휴대폰에서 숫자판 아래가 잘리지 않게, 남은 높이에 맞춰 숫자판 크기를 줄임 */
+function fitBoard() {
+  var area = document.getElementById('game-area');
+  if (!numberBoard || !area) return;
+  numberBoard.style.maxWidth = '';
+  for (var i = 0; i < 4; i++) {
+    var avail = area.clientHeight - numberBoard.offsetTop - 14;
+    var h = numberBoard.offsetHeight;
+    if (avail <= 0 || h <= avail) break;
+    var w = numberBoard.offsetWidth;
+    numberBoard.style.maxWidth = Math.max(180, Math.floor(w - (h - avail) - 1)) + 'px';
+  }
+}
+window.addEventListener('resize', fitBoard);
 
 YearEndGame.init({
   title: '숫자 스피드 챌린지',
