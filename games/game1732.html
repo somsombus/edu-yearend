@@ -94,6 +94,7 @@ const bodies = [
  '<path fill="#aa5a62" d="M55 39Q55 13 86 14Q121 16 118 49Q114 64 92 68Q60 69 55 39Z"/><path stroke="#aa5a62" stroke-width="8" fill="none" stroke-linecap="round" d="M65 52Q44 78 15 59M71 56Q44 92 23 76M79 60Q66 88 43 84M88 61Q78 90 64 86M96 62Q91 95 106 79M102 59Q120 87 135 71M109 53Q132 71 145 56M111 46Q134 60 151 46"/>'
 ];
 const eyes=[[28,45],[23,49],[21,42],[43,44],[66,44]];
+const SPEED=0.7; // 물고기 헤엄 속도 (1 = 원래 속도 · 숫자가 작을수록 느림)
 let G;
 function graphic(i){const [x,y]=eyes[i];return `<svg aria-hidden="true" viewBox="0 0 160 95">${bodies[i]}<circle cx="${x}" cy="${y}" r="4" fill="#e8dcb5"/><circle cx="${x-1}" cy="${y}" r="2.5" fill="#122434"/></svg>`;}
 function stop(){if(!G)return;cancelAnimationFrame(G.frame);G.sea.removeEventListener('pointerdown',G.hit);G.line.hidden=true;G=null;}
@@ -121,7 +122,7 @@ function frame(g,t){
  g.fish.forEach((f,i)=>{
   if(g.cast && g.cast.f===f)return;
   const phase=(g.elapsed+i*397+Math.floor(i*i*91.7))%(2400+i*137);
-  f.clock=(f.clock||0)+g.dt*(phase>1630&&phase<2080?2.35:1);
+  f.clock=(f.clock||0)+g.dt*SPEED*(phase>1630&&phase<2080?2.35:1);
   f.el.classList.toggle('fg-warn',phase>=1440&&phase<=1630);
   const u=f.clock/1000, seed=i*2.399963;
   const x=w*(.5+.32*Math.sin(u*(.96+i*.052)+seed)+.065*Math.sin(u*1.71+seed*2));
